@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Device Log Analyzer</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <!-- ================= Sidebar ================= -->
+
+    <aside class="sidebar">
+
+        <div class="logo">
+
+            <i class="fa-solid fa-microchip"></i>
+
+            <h2>AI Log Analyzer</h2>
+
+        </div>
+
+        <ul>
+
+            <li class="active">
+                <i class="fa-solid fa-house"></i>
+                Dashboard
+            </li>
+
+            <li>
+                <i class="fa-solid fa-file-arrow-up"></i>
+                Upload Logs
+            </li>
+
+            <li>
+                <i class="fa-solid fa-chart-column"></i>
+                Reports
+            </li>
+
+            <li>
+                <i class="fa-solid fa-gear"></i>
+                Settings
+            </li>
+
+        </ul>
+
+    </aside>
+
+    <!-- ================= Main ================= -->
+
+    <div class="main">
+
+        <!-- Header -->
+
+        <header>
+
+            <div>
+
+                <h1>🔍 AI Device Log Analyzer</h1>
+
+                <p>
+                    Compare two device log Excel files using an intelligent matching engine.
+                </p>
+
+            </div>
+
+            <div class="user">
+
+                <i class="fa-solid fa-circle-user"></i>
+
+                Admin
+
+            </div>
+
+        </header>
+
+        <!-- Upload Form -->
+
+        <form id="compareForm" enctype="multipart/form-data">
+
+            <div class="upload-grid">
+
+                <div class="upload-card">
+
+                    <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                    <h3>Previous Log</h3>
+
+                    <input
+                        type="file"
+                        name="log_last_month"
+                        accept=".xlsx,.xls,.csv"
+                        required>
+
+                </div>
+
+                <div class="upload-card">
+
+                    <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                    <h3>Current Log</h3>
+
+                    <input
+                        type="file"
+                        name="log_today"
+                        accept=".xlsx,.xls,.csv"
+                        required>
+
+                </div>
+
+            </div>
+
+            <!-- Settings -->
+
+            <div class="settings-card">
+
+                <label>
+
+                    <input
+                        type="checkbox"
+                        checked>
+
+                    Show Unchanged Logs
+
+                </label>
+
+                <label>
+
+                    <input
+                        type="checkbox"
+                        checked>
+
+                    Generate AI Explanations
+
+                </label>
+
+            </div>
+
+            <button class="compare-btn">
+
+                <i class="fa-solid fa-code-compare"></i>
+
+                Compare Logs
+
+            </button>
+
+        </form>
+
+        <!-- ================= Summary ================= -->
+
+        <section class="summary">
+
+            <div class="metric">
+
+                <h4>File 1 Line Count</h4>
+
+                <h2 id="day1Count">0</h2>
+
+            </div>
+
+            <div class="metric">
+
+                <h4>File 2 Line Count</h4>
+
+                <h2 id="day2Count">0</h2>
+
+            </div>
+
+            <div class="metric">
+
+                <h4>Added</h4>
+
+                <h2 id="addedCount">0</h2>
+
+            </div>
+
+            <div class="metric">
+
+                <h4>Removed</h4>
+
+                <h2 id="removedCount">0</h2>
+
+            </div>
+
+            <div class="metric">
+
+                <h4>Modified</h4>
+
+                <h2 id="modifiedCount">0</h2>
+
+            </div>
+
+            <div class="metric">
+
+                <h4>Unchanged</h4>
+
+                <h2 id="equalCount">0</h2>
+
+            </div>
+
+        </section>
+
+        <!-- Download -->
+
+        <section class="download-card">
+
+            <button id="downloadBtn" class="download-btn" disabled>
+
+                <i class="fa-solid fa-download"></i>
+
+                Download Excel Report
+
+            </button>
+
+        </section>
+
+
+        <!-- ================= Chart ================= -->
+
+        <section class="chart-card">
+
+            <div class="card-title">
+
+                <i class="fa-solid fa-chart-column"></i>
+
+                Change Distribution
+
+            </div>
+
+            <canvas id="changeChart"></canvas>
+
+        </section>
+
+        <!-- ================= Table ================= -->
+
+        <section class="table-card">
+
+            <div class="table-header">
+
+                <h2>Comparison Results</h2>
+
+                <div>
+
+                    <input
+                        type="text"
+                        placeholder="Search...">
+
+                    <select>
+
+                        <option>All</option>
+                        <option>Added</option>
+                        <option>Removed</option>
+                        <option>Modified</option>
+                        <option>Unchanged</option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <table>
+
+                <thead>
+
+                    <tr>
+
+                        <th>Log 1</th>
+                        <th>Log 2</th>
+                        <th>Status</th>
+                        <th>AI Explanation</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody id="comparisonBody">
+
+                    <tr class="empty-row">
+
+                        <td colspan="5">
+
+                            No comparison performed yet.
+
+                        </td>
+
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </section>
+
+
+
+        <!-- Preview -->
+
+        <details>
+
+            <summary>Preview First 25 Rows</summary>
+
+            <div id="previewArea">No preview available.</div>
+        
+        </details>
+
+        <!-- System -->
+
+        <details>
+
+            <summary>System Information</summary>
+
+            <div id="systemInfo">Waiting...</div>
+
+        </details>
+
+    </div>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+
+</html>
