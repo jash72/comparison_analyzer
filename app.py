@@ -13,6 +13,7 @@ from flask import (
 
 from diff_engine import LCSDiff
 from excel_writer import ExcelWriter
+from engine_test.ai_explainer import explain_change
 
 app = Flask(__name__)
 
@@ -24,7 +25,6 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
 # Store latest generated file
 LATEST_REPORT = None
-
 
 # =====================================================
 # HOME
@@ -128,28 +128,59 @@ def compare():
     equal = 0
 
     preview = []
+    ai_explanations = []
 
     for row in result:
+        
+        ai_explanation = ""
 
         if row.status == "Added":
             added += 1
+            try:
+                ai_explanation = explain_change(
+                    row.old_line,
+                    row.new_line
+                )
+            except Exception as e:
+                print("ollama error:", str(e))
+                ai_explanation = "Error generating AI explanation."
 
         elif row.status == "Deleted":
             deleted += 1
+            try:
+                ai_explanation = explain_change(
+                    row.old_line,
+                    row.new_line
+                )
+            except Exception as e:
+                print("ollama error:", str(e))
+                ai_explanation = "Error generating AI explanation."
 
         elif row.status == "Modified":
             modified += 1
+            try:
+                ai_explanation = explain_change(
+                    row.old_line,
+                    row.new_line
+                )
+            except Exception as e:
+                print("ollama error:", str(e))
+                ai_explanation = "Error generating AI explanation."
+            
 
         else:
             equal += 1
+            ai_explanation = "No change in configuration line."
 
+        ai_explanations.append(ai_explanation)
+        
         preview.append({
 
             "old": row.old_line,
             "new": row.new_line,
             "status": row.status,
             "similarity": row.similarity,
-            "ai": ""
+            "ai": ai_explanation
 
         })
 
@@ -170,7 +201,7 @@ def compare():
 
     writer = ExcelWriter(output_path)
 
-    writer.write(result)
+    writer.write(result, ai_explanations)
 
     LATEST_REPORT = output_path
 
