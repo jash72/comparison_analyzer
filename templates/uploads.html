@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Uploaded Logs - AI Log Analyzer</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
+
+    <aside class="sidebar">
+
+        <div class="logo">
+
+            <i class="fa-solid fa-microchip"></i>
+
+            <h2>AI Log Analyzer</h2>
+
+        </div>
+
+        <ul class="sidebar-menu">
+
+            <li>
+                <a href="{{ url_for('index') }}">
+
+                    <i class="fa-solid fa-house"></i>
+
+                    <span>Dashboard</span>
+
+                </a>
+            </li>
+
+
+            <li class="active">
+                <a href="{{ url_for('uploads') }}">
+
+                    <i class="fa-solid fa-file-arrow-up"></i>
+
+                    <span>Upload Logs</span>
+
+                </a>
+            </li>
+
+
+            <li>
+                <a href="{{ url_for('reports') }}">
+
+                    <i class="fa-solid fa-chart-column"></i>
+
+                    <span>Reports</span>
+
+                </a>
+            </li>
+
+
+            <li>
+                <a href="{{ url_for('settings') }}">
+
+                    <i class="fa-solid fa-gear"></i>
+
+                    <span>Settings</span>
+
+                </a>
+            </li>
+
+        </ul>
+
+    </aside>
+
+
+    <!-- =====================================================
+         MAIN
+    ====================================================== -->
+
+    <div class="main">
+
+        <!-- HEADER -->
+
+        <header>
+
+            <div>
+
+                <h1>📁 Uploaded Logs</h1>
+
+                <p>
+                    View and manage device log files uploaded to the system.
+                </p>
+
+            </div>
+
+
+            <div class="user">
+
+                <i class="fa-solid fa-circle-user"></i>
+
+                Admin
+
+            </div>
+
+        </header>
+
+<!--
+         =================================================
+             UPLOAD AREA
+        ==================================================
+
+        <section class="chart-card">
+
+            <div class="card-title">
+
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+
+                Upload Device Logs
+
+            </div>
+
+
+            <form action="{{ url_for('compare') }}"
+                  method="POST"
+                  enctype="multipart/form-data">
+
+
+                <div class="upload-grid">
+
+                    
+
+                    <div class="upload-card">
+
+                        <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                        <h3>Previous Log</h3>
+
+                        <p>
+                            Upload the previous device configuration.
+                        </p>
+
+                        <input
+                            type="file"
+                            name="log_last_month"
+                            accept=".xlsx,.xls,.csv"
+                            required>
+
+                    </div>
+
+
+                    
+
+                    <div class="upload-card">
+
+                        <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                        <h3>Current Log</h3>
+
+                        <p>
+                            Upload the latest device configuration.
+                        </p>
+
+                        <input
+                            type="file"
+                            name="log_today"
+                            accept=".xlsx,.xls,.csv"
+                            required>
+
+                    </div>
+
+                </div>
+
+
+                <button type="submit"
+                        class="compare-btn">
+
+                    <i class="fa-solid fa-code-compare"></i>
+
+                    Compare Logs
+
+                </button>
+
+            </form>
+
+        </section>
+-->
+
+        <!-- =================================================
+             FILE LIST
+        ================================================== -->
+
+        <section class="table-card">
+
+            <div class="table-header">
+
+                <div>
+
+                    <h2>Uploaded Files</h2>
+
+                    <p style="color:#6b7280; margin-top:5px;">
+                        Files currently stored in the uploads folder.
+                    </p>
+
+                </div>
+
+                <div>
+
+                    <span style="
+                        background:#eff6ff;
+                        color:#2563eb;
+                        padding:10px 18px;
+                        border-radius:30px;
+                        font-weight:600;
+                    ">
+
+                        {{ files|length }} files
+
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            {% if files %}
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                <i class="fa-solid fa-file"></i>
+                                File Name
+                            </th>
+
+                            <th>
+                                <i class="fa-solid fa-hard-drive"></i>
+                                Size(KB)
+                            </th>
+
+                            <th>
+                                <i class="fa-solid fa-calendar"></i>
+                                Uploaded
+                            </th>
+
+                            <th>
+                                Action
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                    {% for file in files %}
+
+                        <tr>
+
+                            <td>
+
+                                <strong>
+                                    {{ file.name }}
+                                </strong>
+
+                            </td>
+
+
+                            <td>
+
+                                {{ file.size }}
+
+                            </td>
+
+
+                            <td>
+
+                                {{ file.modified }}
+
+                            </td>
+
+
+                            <td>
+
+                                <a
+                                    href="{{ url_for('download_upload', filename=file.name) }}"
+                                    class="download-btn"
+                                    style="
+                                        display:inline-block;
+                                        width:auto;
+                                        padding:10px 18px;
+                                        text-decoration:none;
+                                    ">
+
+                                    <i class="fa-solid fa-download"></i>
+
+                                    Download Excel/CSV
+
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            {% else %}
+
+            <div style="
+                padding:60px 20px;
+                text-align:center;
+                color:#6b7280;
+            ">
+
+                <i
+                    class="fa-solid fa-folder-open"
+                    style="
+                        font-size:55px;
+                        margin-bottom:20px;
+                        color:#2563eb;
+                    ">
+                </i>
+
+                <h3>No uploaded files</h3>
+
+                <p>
+                    Upload your first device log from the dashboard.
+                </p>
+
+            </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- SYSTEM -->
+
+        <details>
+
+            <summary>
+                <i class="fa-solid fa-circle-info"></i>
+                System Information
+            </summary>
+
+            <div style="margin-top:15px;">
+
+                <p>
+                    Upload directory:
+                    <strong>uploads/</strong>
+                </p>
+
+                <p>
+                    Supported formats:
+                    <strong>Excel (.xlsx, .xls) and CSV (.csv)</strong>
+                </p>
+
+            </div>
+
+        </details>
+
+    </div>
+
+</div>
+
+</body>
+
+</html>

@@ -2,24 +2,53 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Device Log Analyzer</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Log Analyzer</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+    <!-- Main CSS -->
     <link rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+          href="{{ url_for('static', filename='css/style.css') }}">
+
 </head>
+
 
 <body>
 
+
 <div class="wrapper">
 
-    <!-- ================= Sidebar ================= -->
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
 
     <aside class="sidebar">
+
+
+        <!-- Logo -->
 
         <div class="logo">
 
@@ -29,137 +58,341 @@
 
         </div>
 
-        <ul>
+
+        <!-- Navigation -->
+
+        <ul class="sidebar-menu">
+
+
+            <!-- Dashboard -->
 
             <li class="active">
-                <i class="fa-solid fa-house"></i>
-                Dashboard
+
+                <a href="{{ url_for('index') }}">
+
+                    <i class="fa-solid fa-house"></i>
+
+                    <span>Dashboard</span>
+
+                </a>
+
             </li>
 
-            <li>
-                <i class="fa-solid fa-file-arrow-up"></i>
-                Upload Logs
-            </li>
+
+            <!-- Upload Logs -->
 
             <li>
-                <i class="fa-solid fa-chart-column"></i>
-                Reports
+
+                <a href="{{ url_for('uploads') }}">
+
+                    <i class="fa-solid fa-file-arrow-up"></i>
+
+                    <span>Upload Logs</span>
+
+                </a>
+
             </li>
 
+
+            <!-- Reports -->
+
             <li>
-                <i class="fa-solid fa-gear"></i>
-                Settings
+
+                <a href="{{ url_for('reports') }}">
+
+                    <i class="fa-solid fa-chart-column"></i>
+
+                    <span>Reports</span>
+
+                </a>
+
             </li>
+
+
+            <!-- Settings -->
+
+            <li>
+
+                <a href="{{ url_for('settings') }}">
+
+                    <i class="fa-solid fa-gear"></i>
+
+                    <span>Settings</span>
+
+                </a>
+
+            </li>
+
 
         </ul>
 
+
     </aside>
 
-    <!-- ================= Main ================= -->
 
-    <div class="main">
+    <!-- =====================================================
+         MAIN CONTENT
+    ====================================================== -->
 
-        <!-- Header -->
+    <main class="main">
+
+
+        <!-- =================================================
+             HEADER
+        ================================================== -->
 
         <header>
 
-            <div>
 
-                <h1>🔍 AI Device Log Analyzer</h1>
+            <div class="header-left">
+
+                <h1>
+
+                    <span class="header-icon">🔍</span>
+
+                    AI Device Log Analyzer
+
+                </h1>
 
                 <p>
-                    Compare two device log Excel files using an intelligent matching engine.
+
+                    Compare two device log Excel files using
+                    an intelligent matching engine.
+
                 </p>
 
             </div>
+
+
+            <!-- User -->
 
             <div class="user">
 
                 <i class="fa-solid fa-circle-user"></i>
 
-                Admin
+                <span>Admin</span>
 
             </div>
+
 
         </header>
 
-        <!-- Upload Form -->
 
-        <form id="compareForm" enctype="multipart/form-data">
 
-            <div class="upload-grid">
+        <!-- =================================================
+             UPLOAD / COMPARE
+        ================================================== -->
 
-                <div class="upload-card">
+        <section class="compare-section">
 
-                    <i class="fa-solid fa-file-excel upload-icon"></i>
 
-                    <h3>Previous Log</h3>
+            <form id="compareForm"
+                  enctype="multipart/form-data">
 
-                    <input
-                        type="file"
-                        name="log_last_month"
-                        accept=".xlsx,.xls,.csv"
-                        required>
+
+                <!-- Upload Cards -->
+
+                <div class="upload-grid">
+
+
+                    <!-- Previous Log -->
+
+                    <div class="upload-card">
+
+
+                        <div class="upload-icon-wrapper">
+
+                            <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                        </div>
+
+
+                        <h3>Previous Log</h3>
+
+                        <p class="upload-description">
+
+                            Upload the previous month's
+                            device configuration.
+
+                        </p>
+
+
+                        <label class="file-label">
+
+                            <span>
+
+                                <i class="fa-solid fa-folder-open"></i>
+
+                                Choose File
+
+                            </span>
+
+                            <input
+                                type="file"
+                                name="log_last_month"
+                                accept=".xlsx,.xls,.csv"
+                                >
+
+                        </label>
+
+
+                        <div class="filename"
+                             id="oldFilename">
+
+                            No file selected
+
+                        </div>
+
+
+                    </div>
+
+
+
+                    <!-- Current Log -->
+
+                    <div class="upload-card">
+
+
+                        <div class="upload-icon-wrapper">
+
+                            <i class="fa-solid fa-file-excel upload-icon"></i>
+
+                        </div>
+
+
+                        <h3>Current Log</h3>
+
+                        <p class="upload-description">
+
+                            Upload the latest device
+                            configuration.
+
+                        </p>
+
+
+                        <label class="file-label">
+
+                            <span>
+
+                                <i class="fa-solid fa-folder-open"></i>
+
+                                Choose File
+
+                            </span>
+
+                            <input
+                                type="file"
+                                name="log_today"
+                                accept=".xlsx,.xls,.csv"
+                                >
+
+                        </label>
+
+
+                        <div class="filename"
+                             id="newFilename">
+
+                            No file selected
+
+                        </div>
+
+
+                    </div>
+
 
                 </div>
 
-                <div class="upload-card">
 
-                    <i class="fa-solid fa-file-excel upload-icon"></i>
 
-                    <h3>Current Log</h3>
+                <!-- =================================================
+                     SETTINGS
+                ================================================== -->
 
-                    <input
-                        type="file"
-                        name="log_today"
-                        accept=".xlsx,.xls,.csv"
-                        required>
+                <div class="settings-card">
+
+
+                    <label>
+
+                        <input
+                            type="checkbox"
+                            id="showUnchanged"
+                            checked>
+
+                        <span>
+
+                            <i class="fa-solid fa-eye"></i>
+
+                            Show Unchanged Logs
+
+                        </span>
+
+                    </label>
+
+
+
+                    <label>
+
+                        <input
+                            type="checkbox"
+                            id="generateAI"
+                            checked>
+
+                        <span>
+
+                            <i class="fa-solid fa-robot"></i>
+
+                            Generate AI Explanations
+
+                        </span>
+
+                    </label>
+
 
                 </div>
 
-            </div>
 
-            <!-- Settings -->
 
-            <div class="settings-card">
+                <!-- =================================================
+                     COMPARE BUTTON
+                ================================================== -->
 
-                <label>
+                <button
+                    type="submit"
+                    id="compareBtn"
+                    class="compare-btn">
 
-                    <input
-                        type="checkbox"
-                        checked>
 
-                    Show Unchanged Logs
+                    <i class="fa-solid fa-code-compare"></i>
 
-                </label>
+                    Compare Logs
 
-                <label>
 
-                    <input
-                        type="checkbox"
-                        checked>
+                </button>
 
-                    Generate AI Explanations
 
-                </label>
+            </form>
 
-            </div>
 
-            <button class="compare-btn">
+        </section>
 
-                <i class="fa-solid fa-code-compare"></i>
 
-                Compare Logs
 
-            </button>
-
-        </form>
-
-        <!-- ================= Summary ================= -->
+        <!-- =================================================
+             SUMMARY
+        ================================================== -->
 
         <section class="summary">
 
+
+            <!-- File 1 -->
+
             <div class="metric">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-file-lines"></i>
+
+                </div>
 
                 <h4>File 1 Line Count</h4>
 
@@ -167,7 +400,17 @@
 
             </div>
 
+
+
+            <!-- File 2 -->
+
             <div class="metric">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-file-lines"></i>
+
+                </div>
 
                 <h4>File 2 Line Count</h4>
 
@@ -175,7 +418,17 @@
 
             </div>
 
-            <div class="metric">
+
+
+            <!-- Added -->
+
+            <div class="metric metric-added">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-plus"></i>
+
+                </div>
 
                 <h4>Added</h4>
 
@@ -183,7 +436,17 @@
 
             </div>
 
-            <div class="metric">
+
+
+            <!-- Removed -->
+
+            <div class="metric metric-removed">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-minus"></i>
+
+                </div>
 
                 <h4>Removed</h4>
 
@@ -191,7 +454,17 @@
 
             </div>
 
-            <div class="metric">
+
+
+            <!-- Modified -->
+
+            <div class="metric metric-modified">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-pen"></i>
+
+                </div>
 
                 <h4>Modified</h4>
 
@@ -199,7 +472,17 @@
 
             </div>
 
-            <div class="metric">
+
+
+            <!-- Equal -->
+
+            <div class="metric metric-equal">
+
+                <div class="metric-icon">
+
+                    <i class="fa-solid fa-check"></i>
+
+                </div>
 
                 <h4>Unchanged</h4>
 
@@ -207,127 +490,353 @@
 
             </div>
 
+
         </section>
 
-        <!-- Download -->
+
+
+        <!-- =================================================
+             DOWNLOAD
+        ================================================== -->
 
         <section class="download-card">
 
-            <button id="downloadBtn" class="download-btn" disabled>
+
+            <div>
+
+                <h3>
+
+                    <i class="fa-solid fa-file-excel"></i>
+
+                    Excel Comparison Report
+
+                </h3>
+
+                <p>
+
+                    Download the latest generated comparison
+                    report with AI explanations.
+
+                </p>
+
+            </div>
+
+
+            <button
+                id="downloadBtn"
+                class="download-btn"
+                disabled>
+
 
                 <i class="fa-solid fa-download"></i>
 
                 Download Excel Report
 
+
             </button>
+
 
         </section>
 
 
-        <!-- ================= Chart ================= -->
+
+        <!-- =================================================
+             CHART
+        ================================================== -->
 
         <section class="chart-card">
 
+
             <div class="card-title">
 
-                <i class="fa-solid fa-chart-column"></i>
-
-                Change Distribution
-
-            </div>
-
-            <canvas id="changeChart"></canvas>
-
-        </section>
-
-        <!-- ================= Table ================= -->
-
-        <section class="table-card">
-
-            <div class="table-header">
-
-                <h2>Comparison Results</h2>
 
                 <div>
 
-                    <input
-                        type="text"
-                        placeholder="Search...">
+                    <i class="fa-solid fa-chart-column"></i>
 
-                    <select>
-
-                        <option>All</option>
-                        <option>Added</option>
-                        <option>Removed</option>
-                        <option>Modified</option>
-                        <option>Unchanged</option>
-
-                    </select>
+                    Change Distribution
 
                 </div>
 
+
             </div>
 
-            <table>
 
-                <thead>
+            <div class="chart-container">
 
-                    <tr>
+                <canvas id="changeChart"></canvas>
 
-                        <th>Log 1</th>
-                        <th>Log 2</th>
-                        <th>Status</th>
-                        <th>AI Explanation</th>
+            </div>
 
-                    </tr>
-
-                </thead>
-
-                <tbody id="comparisonBody">
-
-                    <tr class="empty-row">
-
-                        <td colspan="5">
-
-                            No comparison performed yet.
-
-                        </td>
-
-                    </tr>
-
-                </tbody>
-
-            </table>
 
         </section>
 
 
 
-        <!-- Preview -->
+        <!-- =================================================
+             COMPARISON TABLE
+        ================================================== -->
+
+        <section class="table-card">
+
+
+            <!-- Table Header -->
+
+            <div class="table-header">
+
+
+                <div>
+
+                    <h2>
+
+                        <i class="fa-solid fa-table"></i>
+
+                        Comparison Results
+
+                    </h2>
+
+                    <p>
+
+                        Review differences detected between
+                        the two configuration files.
+
+                    </p>
+
+                </div>
+
+
+
+                <div class="table-controls">
+
+
+                    <!-- Search -->
+
+                    <div class="search-box">
+
+                        <i class="fa-solid fa-magnifying-glass"></i>
+
+                        <input
+                            type="text"
+                            id="searchInput"
+                            placeholder="Search logs...">
+
+                    </div>
+
+
+
+                    <!-- Status Filter -->
+
+                    <select id="statusFilter">
+
+                        <option value="All">
+                            All
+                        </option>
+
+                        <option value="Added">
+                            Added
+                        </option>
+
+                        <option value="Deleted">
+                            Deleted
+                        </option>
+
+                        <option value="Modified">
+                            Modified
+                        </option>
+
+                        <option value="Equal">
+                            Unchanged
+                        </option>
+
+                    </select>
+
+
+                </div>
+
+
+            </div>
+
+
+
+            <!-- Table -->
+
+            <div class="table-wrapper">
+
+
+                <table>
+
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Old Config
+                            </th>
+
+                            <th>
+                                New Config
+                            </th>
+
+                            <th>
+                                Status
+                            </th>
+
+                            <th>
+                                Similarity
+                            </th>
+
+                            <th>
+                                AI Explanation
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody id="comparisonBody">
+
+
+                        <tr class="empty-row">
+
+                            <td colspan="5">
+
+                                <div class="empty-state">
+
+                                    <i class="fa-solid fa-file-circle-question"></i>
+
+                                    <h3>
+                                        No comparison performed yet
+                                    </h3>
+
+                                    <p>
+                                        Upload two log files and click
+                                        "Compare Logs" to see the results.
+                                    </p>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+
+                    </tbody>
+
+
+                </table>
+
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- =================================================
+             PREVIEW
+        ================================================== -->
 
         <details>
 
-            <summary>Preview First 25 Rows</summary>
 
-            <div id="previewArea">No preview available.</div>
-        
+            <summary>
+
+                <i class="fa-solid fa-eye"></i>
+
+                Preview First 25 Rows
+
+            </summary>
+
+
+            <div id="previewArea">
+
+                No preview available.
+
+            </div>
+
+
         </details>
 
-        <!-- System -->
+
+
+        <!-- =================================================
+             SYSTEM INFORMATION
+        ================================================== -->
 
         <details>
 
-            <summary>System Information</summary>
 
-            <div id="systemInfo">Waiting...</div>
+            <summary>
+
+                <i class="fa-solid fa-server"></i>
+
+                System Information
+
+            </summary>
+
+
+            <div id="systemInfo">
+
+                Waiting for comparison...
+
+            </div>
+
 
         </details>
 
-    </div>
+
+    </main>
+
 
 </div>
 
+
+
+<!-- =====================================================
+     LOADER
+====================================================== -->
+
+<div id="loader"
+     style="display:none;">
+
+
+    <div class="loader-box">
+
+
+        <div class="spinner"></div>
+
+
+        <h3>
+
+            Comparing Logs...
+
+        </h3>
+
+
+        <p>
+
+            Please wait while the comparison engine
+            analyzes your files.
+
+        </p>
+
+
+    </div>
+
+
+</div>
+
+
+
+<!-- =====================================================
+     JAVASCRIPT
+====================================================== -->
+
 <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
 
 </body>
 

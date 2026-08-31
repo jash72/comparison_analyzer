@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Settings - AI Log Analyzer</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
+
+    <aside class="sidebar">
+
+        <div class="logo">
+
+            <i class="fa-solid fa-microchip"></i>
+
+            <h2>AI Log Analyzer</h2>
+
+        </div>
+
+
+        <ul class="sidebar-menu">
+
+            <li>
+                <a href="{{ url_for('index') }}">
+
+                    <i class="fa-solid fa-house"></i>
+
+                    <span>Dashboard</span>
+
+                </a>
+            </li>
+
+
+            <li>
+                <a href="{{ url_for('uploads') }}">
+
+                    <i class="fa-solid fa-file-arrow-up"></i>
+
+                    <span>Upload Logs</span>
+
+                </a>
+            </li>
+
+
+            <li>
+                <a href="{{ url_for('reports') }}">
+
+                    <i class="fa-solid fa-chart-column"></i>
+
+                    <span>Reports</span>
+
+                </a>
+            </li>
+
+
+            <li class="active">
+                <a href="{{ url_for('settings') }}">
+
+                    <i class="fa-solid fa-gear"></i>
+
+                    <span>Settings</span>
+
+                </a>
+            </li>
+
+        </ul>
+
+    </aside>
+
+
+    <!-- =====================================================
+         MAIN
+    ====================================================== -->
+
+    <div class="main">
+
+        <header>
+
+            <div>
+
+                <h1>⚙️ Settings</h1>
+
+                <p>
+                    Configure the AI Log Analyzer comparison system.
+                </p>
+
+            </div>
+
+
+            <div class="user">
+
+                <i class="fa-solid fa-circle-user"></i>
+
+                Admin
+
+            </div>
+
+        </header>
+
+
+        <!-- =================================================
+             AI SETTINGS
+        ================================================== -->
+
+        <section class="chart-card">
+
+            <div class="card-title">
+
+                <i class="fa-solid fa-robot"></i>
+
+                AI Configuration
+
+            </div>
+
+
+            <div class="settings-card">
+
+                <label>
+
+                    <input
+                        type="checkbox"
+                        checked
+                        id="aiExplanation">
+
+                    Generate AI Explanations
+
+                </label>
+
+            </div>
+
+
+            <div style="margin-top:20px;">
+
+                <label
+                    style="
+                        display:block;
+                        font-weight:600;
+                        margin-bottom:8px;
+                    ">
+
+                    AI Engine
+
+                </label>
+
+
+                <select
+                    style="
+                        width:100%;
+                        padding:14px;
+                        border:1px solid #e5e7eb;
+                        border-radius:12px;
+                        background:white;
+                        font-size:15px;
+                    ">
+
+                    <option selected>
+                        Ollama
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div style="margin-top:20px;">
+
+                <label
+                    style="
+                        display:block;
+                        font-weight:600;
+                        margin-bottom:8px;
+                    ">
+
+                    Ollama Model
+
+                </label>
+
+
+                <input
+                    type="text"
+                    value="llama3.2"
+                    style="
+                        width:100%;
+                        padding:14px;
+                        border:1px solid #e5e7eb;
+                        border-radius:12px;
+                        font-size:15px;
+                    ">
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             COMPARISON SETTINGS
+        ================================================== -->
+
+        <section class="chart-card">
+
+            <div class="card-title">
+
+                <i class="fa-solid fa-code-compare"></i>
+
+                Comparison Settings
+
+            </div>
+
+
+            <div class="settings-card">
+
+                <label>
+
+                    <input
+                        type="checkbox"
+                        checked>
+
+                    Show Unchanged Logs
+
+                </label>
+
+            </div>
+
+
+            <div style="margin-top:20px;">
+
+                <label
+                    style="
+                        display:block;
+                        font-weight:600;
+                        margin-bottom:8px;
+                    ">
+
+                    Similarity Threshold
+
+                </label>
+
+
+                <input
+                    type="number"
+                    value="70"
+                    min="0"
+                    max="100"
+                    style="
+                        width:100%;
+                        padding:14px;
+                        border:1px solid #e5e7eb;
+                        border-radius:12px;
+                        font-size:15px;
+                    ">
+
+                <p
+                    style="
+                        color:#6b7280;
+                        margin-top:8px;
+                    ">
+
+                    Lines below this similarity percentage
+                    can be treated as modified.
+
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             SYSTEM
+        ================================================== -->
+
+        <section class="chart-card">
+
+            <div class="card-title">
+
+                <i class="fa-solid fa-server"></i>
+
+                System
+
+            </div>
+
+
+            <div class="summary">
+
+                <div class="metric">
+
+                    <h4>Comparison Engine</h4>
+
+                    <h2 style="font-size:20px;">
+                        LCS + RapidFuzz
+                    </h2>
+
+                </div>
+
+
+                <div class="metric">
+
+                    <h4>AI Engine</h4>
+
+                    <h2 style="font-size:20px;">
+                        Ollama
+                    </h2>
+
+                </div>
+
+
+                <div class="metric">
+
+                    <h4>Report Format</h4>
+
+                    <h2 style="font-size:20px;">
+                        Excel
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             SAVE
+        ================================================== -->
+
+        <button
+            class="compare-btn"
+            type="button"
+            onclick="alert('Settings saved successfully.')">
+
+            <i class="fa-solid fa-floppy-disk"></i>
+
+            Save Settings
+
+        </button>
+
+
+        <!-- SYSTEM INFO -->
+
+        <details style="margin-top:30px;">
+
+            <summary>
+
+                <i class="fa-solid fa-circle-info"></i>
+
+                System Information
+
+            </summary>
+
+
+            <div style="margin-top:15px;">
+
+                <p>
+                    Application:
+                    <strong>AI Device Log Analyzer</strong>
+                </p>
+
+                <p>
+                    AI:
+                    <strong>Ollama</strong>
+                </p>
+
+                <p>
+                    Comparison:
+                    <strong>LCS + RapidFuzz</strong>
+                </p>
+
+            </div>
+
+        </details>
+
+    </div>
+
+</div>
+
+</body>
+
+</html>

@@ -1,265 +1,446 @@
-// ==========================================
-// AI Device Log Analyzer Dashboard
-// ==========================================
+// ==========================================================
+// AI DEVICE LOG ANALYZER
+// ==========================================================
 
 let changeChart = null;
 let comparisonData = [];
 
+
+// ==========================================================
+// PAGE LOAD
+// ==========================================================
+
 document.addEventListener("DOMContentLoaded", () => {
 
-    // ======================================
-    // Chart
-    // ======================================
+    initializeChart();
 
-    const ctx = document.getElementById("changeChart");
+    initializeFileInputs();
 
-    if (ctx) {
+    initializeCompareForm();
 
-        changeChart = new Chart(ctx, {
+    initializeSearch();
 
-            type: "bar",
+    initializeFilter();
 
-            data: {
-
-                labels: [
-                    "Added",
-                    "Removed",
-                    "Modified",
-                    "Unchanged"
-                ],
-
-                datasets: [{
-
-                    label: "Logs",
-
-                    data: [0,0,0,0],
-
-                    borderRadius:8,
-
-                    backgroundColor:[
-                        "#22c55e",
-                        "#ef4444",
-                        "#f59e0b",
-                        "#3b82f6"
-                    ]
-
-                }]
-
-            },
-
-            options:{
-
-                responsive:true,
-
-                maintainAspectRatio:false,
-
-                plugins:{
-                    legend:{
-                        display:false
-                    }
-                },
-
-                scales:{
-                    y:{
-                        beginAtZero:true
-                    }
-                }
-
-            }
-
-        });
-
-    }
-
-    // ======================================
-    // Upload File Name
-    // ======================================
-
-    document.querySelectorAll("input[type=file]").forEach(input=>{
-
-        input.addEventListener("change",function(){
-
-            if(this.files.length){
-
-                const card=this.closest(".upload-card");
-
-                let file=card.querySelector(".filename");
-
-                if(!file){
-
-                    file=document.createElement("p");
-
-                    file.className="filename";
-
-                    card.appendChild(file);
-
-                }
-
-                file.innerHTML="📄 <b>"+this.files[0].name+"</b>";
-
-            }
-
-        });
-
-    });
-
-    // ======================================
-    // Compare Form
-    // ======================================
-
-    const form=document.getElementById("compareForm");
-
-    if(form){
-
-        form.addEventListener("submit",compareLogs);
-
-    }
-
-    // ======================================
-    // Search
-    // ======================================
-
-    const search=document.querySelector(".table-header input");
-
-    if(search){
-
-        search.addEventListener("keyup",refreshTable);
-
-    }
-
-    // ======================================
-    // Filter
-    // ======================================
-
-    const filter=document.querySelector(".table-header select");
-
-    if(filter){
-
-        filter.addEventListener("change",refreshTable);
-
-    }
-
-    // ======================================
-    // Download
-    // ======================================
-
-    const download=document.getElementById("downloadBtn");
-
-    if(download){
-
-        download.addEventListener("click",()=>{
-
-            window.location="/download";
-
-        });
-
-    }
+    initializeDownload();
 
 });
 
 
-// ==========================================
-// Compare Logs
-// ==========================================
+// ==========================================================
+// CHART
+// ==========================================================
 
-async function compareLogs(e){
+function initializeChart() {
 
-    e.preventDefault();
+    const canvas = document.getElementById("changeChart");
 
-    showLoader();
+    if (!canvas) {
+        return;
+    }
 
-    const form=document.getElementById("compareForm");
+    changeChart = new Chart(canvas, {
 
-    const formData=new FormData(form);
+        type: "bar",
 
-    try{
+        data: {
 
-        const response=await fetch("/compare",{
+            labels: [
+                "Added",
+                "Deleted",
+                "Modified",
+                "Unchanged"
+            ],
 
-            method:"POST",
+            datasets: [{
 
-            body:formData
+                label: "Logs",
 
-        });
+                data: [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
 
-        const data=await response.json();
+                borderRadius: 8,
 
-        hideLoader();
+                backgroundColor: [
+                    "#22c55e",
+                    "#ef4444",
+                    "#f59e0b",
+                    "#3b82f6"
+                ]
 
-        if(!data.success){
+            }]
 
-            showToast(data.message,"#dc2626");
+        },
 
-            return;
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    display: false
+                }
+
+            },
+
+            scales: {
+
+                y: {
+
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0
+                    }
+
+                }
+
+            }
 
         }
 
-        comparisonData=data.rows;
+    });
+
+}
+
+
+// ==========================================================
+// FILE INPUT
+// ==========================================================
+
+function initializeFileInputs() {
+
+    document
+        .querySelectorAll('input[type="file"]')
+        .forEach(input => {
+
+            input.addEventListener("change", function () {
+
+                if (!this.files || !this.files.length) {
+                    return;
+                }
+
+                const card = this.closest(".upload-card");
+
+                if (!card) {
+                    return;
+                }
+
+                let filename = card.querySelector(".filename");
+
+                if (!filename) {
+
+                    filename = document.createElement("p");
+
+                    filename.className = "filename";
+
+                    card.appendChild(filename);
+
+                }
+
+                filename.innerHTML =
+                    "📄 <b>" +
+                    escapeHtml(this.files[0].name) +
+                    "</b>";
+
+            });
+
+        });
+
+}
+
+
+// ==========================================================
+// COMPARE FORM
+// ==========================================================
+
+function initializeCompareForm() {
+
+    const form = document.getElementById("compareForm");
+
+    if (!form) {
+        return;
+    }
+
+    form.addEventListener("submit", compareLogs);
+
+}
+
+
+// ==========================================================
+// COMPARE LOGS
+// ==========================================================
+
+async function compareLogs(event) {
+
+    event.preventDefault();
+
+    const form = document.getElementById("compareForm");
+
+    if (!form) {
+        return;
+    }
+
+    const oldFile =
+        form.querySelector('input[name="log_last_month"]');
+
+    const newFile =
+        form.querySelector('input[name="log_today"]');
+
+    if (
+        !oldFile ||
+        !oldFile.files.length ||
+        !newFile ||
+        !newFile.files.length
+    ) {
+
+        showToast(
+            "Please select both log files.",
+            "#dc2626"
+        );
+
+        return;
+
+    }
+
+
+    // ------------------------------------------------------
+    // Loader
+    // ------------------------------------------------------
+
+    showLoader();
+
+
+    // ------------------------------------------------------
+    // Disable button
+    // ------------------------------------------------------
+
+    const compareButton =
+        document.getElementById("compareBtn");
+
+    if (compareButton) {
+
+        compareButton.disabled = true;
+
+        compareButton.innerHTML = `
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            Comparing Logs...
+        `;
+
+    }
+
+
+    // ------------------------------------------------------
+    // Form Data
+    // ------------------------------------------------------
+
+    const formData = new FormData(form);
+
+
+    try {
+
+        const response = await fetch(
+            "/compare",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+
+        // --------------------------------------------------
+        // Check HTTP response
+        // --------------------------------------------------
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Server returned HTTP " +
+                response.status
+            );
+
+        }
+
+
+        const data = await response.json();
+
+
+        // --------------------------------------------------
+        // Backend error
+        // --------------------------------------------------
+
+        if (!data.success) {
+
+            throw new Error(
+                data.message ||
+                "Comparison failed."
+            );
+
+        }
+
+
+        // --------------------------------------------------
+        // Store rows
+        // --------------------------------------------------
+
+        comparisonData =
+            Array.isArray(data.rows)
+                ? data.rows
+                : [];
+
+
+        // --------------------------------------------------
+        // Update UI
+        // --------------------------------------------------
 
         updateSummary(data.summary);
 
         updateChart(data.summary);
 
-        populateTable(data.rows);
+        populateTable(comparisonData);
 
-        updatePreview(data.rows);
+        updatePreview(comparisonData);
 
         updateSystemInfo(data.system);
 
-        document.getElementById("downloadBtn").disabled=false;
 
-        showToast("Comparison Completed","#16a34a");
+        // --------------------------------------------------
+        // Enable download
+        // --------------------------------------------------
+
+        const downloadButton =
+            document.getElementById("downloadBtn");
+
+        if (downloadButton) {
+
+            downloadButton.disabled = false;
+
+        }
+
+
+        // --------------------------------------------------
+        // Success
+        // --------------------------------------------------
+
+        showToast(
+            "Comparison completed successfully.",
+            "#16a34a"
+        );
 
     }
 
-    catch(err){
+
+    catch (error) {
+
+        console.error(
+            "Comparison Error:",
+            error
+        );
+
+
+        showToast(
+            error.message ||
+            "Comparison failed.",
+            "#dc2626"
+        );
+
+    }
+
+
+    finally {
 
         hideLoader();
 
-        console.error(err);
 
-        showToast("Comparison Failed","#dc2626");
+        // --------------------------------------------------
+        // Restore compare button
+        // --------------------------------------------------
+
+        if (compareButton) {
+
+            compareButton.disabled = false;
+
+            compareButton.innerHTML = `
+                <i class="fa-solid fa-code-compare"></i>
+                Compare Logs
+            `;
+
+        }
 
     }
 
 }
 
 
-// ==========================================
-// Summary
-// ==========================================
+// ==========================================================
+// SUMMARY
+// ==========================================================
 
-function updateSummary(summary){
+function updateSummary(summary) {
 
-    document.getElementById("day1Count").textContent=summary.day1;
+    if (!summary) {
+        return;
+    }
 
-    document.getElementById("day2Count").textContent=summary.day2;
+    setText(
+        "day1Count",
+        summary.day1 ?? 0
+    );
 
-    document.getElementById("addedCount").textContent=summary.added;
+    setText(
+        "day2Count",
+        summary.day2 ?? 0
+    );
 
-    document.getElementById("removedCount").textContent=summary.deleted;
+    setText(
+        "addedCount",
+        summary.added ?? 0
+    );
 
-    document.getElementById("modifiedCount").textContent=summary.modified;
+    setText(
+        "removedCount",
+        summary.deleted ?? 0
+    );
 
-    document.getElementById("equalCount").textContent=summary.equal;
+    setText(
+        "modifiedCount",
+        summary.modified ?? 0
+    );
+
+    setText(
+        "equalCount",
+        summary.equal ?? 0
+    );
 
 }
 
 
-// ==========================================
-// Chart
-// ==========================================
+// ==========================================================
+// UPDATE CHART
+// ==========================================================
 
-function updateChart(summary){
+function updateChart(summary) {
 
-    if(!changeChart) return;
+    if (!changeChart || !summary) {
+        return;
+    }
 
-    changeChart.data.datasets[0].data=[
+    changeChart.data.datasets[0].data = [
 
-        summary.added,
-        summary.deleted,
-        summary.modified,
-        summary.equal
+        summary.added ?? 0,
+
+        summary.deleted ?? 0,
+
+        summary.modified ?? 0,
+
+        summary.equal ?? 0
 
     ];
 
@@ -268,211 +449,506 @@ function updateChart(summary){
 }
 
 
-// ==========================================
-// Table
-// ==========================================
+// ==========================================================
+// TABLE
+// ==========================================================
 
-function populateTable(rows){
+function populateTable(rows) {
 
-    comparisonData=rows;
+    comparisonData =
+        Array.isArray(rows)
+            ? rows
+            : [];
 
     refreshTable();
 
 }
 
 
-// ==========================================
-// Refresh Table
-// ==========================================
+// ==========================================================
+// SEARCH
+// ==========================================================
 
-function refreshTable(){
+function initializeSearch() {
 
-    const tbody=document.getElementById("comparisonBody");
+    const search =
+        document.getElementById("searchInput") ||
+        document.querySelector(".table-header input");
 
-    if(!tbody) return;
+    if (!search) {
+        return;
+    }
 
-    tbody.innerHTML="";
+    search.addEventListener(
+        "input",
+        refreshTable
+    );
 
-    const search=document.querySelector(".table-header input").value.toLowerCase();
+}
 
-    const filter=document.querySelector(".table-header select").value.toLowerCase();
 
-    comparisonData.forEach(row=>{
+// ==========================================================
+// FILTER
+// ==========================================================
 
-        const text=(
-            row.old+
-            row.new+
-            row.status+
-            row.ai
+function initializeFilter() {
+
+    const filter =
+        document.getElementById("statusFilter") ||
+        document.querySelector(".table-header select");
+
+    if (!filter) {
+        return;
+    }
+
+    filter.addEventListener(
+        "change",
+        refreshTable
+    );
+
+}
+
+
+// ==========================================================
+// REFRESH TABLE
+// ==========================================================
+
+// ==========================================================
+// REFRESH TABLE
+// ==========================================================
+
+function refreshTable() {
+
+    const tbody = document.getElementById("comparisonBody");
+
+    if (!tbody) {
+        return;
+    }
+
+    const searchElement =
+        document.getElementById("searchInput") ||
+        document.querySelector(".table-header input");
+
+    const filterElement =
+        document.getElementById("statusFilter") ||
+        document.querySelector(".table-header select");
+
+    const search = searchElement
+        ? searchElement.value.toLowerCase().trim()
+        : "";
+
+    const filter = filterElement
+        ? filterElement.value.toLowerCase()
+        : "all";
+
+    tbody.innerHTML = "";
+
+    let visibleRows = 0;
+
+    comparisonData.forEach(row => {
+
+        // --------------------------------------------------
+        // Values
+        // --------------------------------------------------
+
+        const oldValue = String(row.old ?? "");
+
+        const newValue = String(row.new ?? "");
+
+        const status = String(row.status ?? "");
+
+        // THIS WAS MISSING
+        const similarity = row.similarity ?? 0;
+
+        const ai = String(row.ai ?? "");
+
+
+        // --------------------------------------------------
+        // Search
+        // --------------------------------------------------
+
+        const searchableText = (
+
+            oldValue + " " +
+            newValue + " " +
+            status + " " +
+            String(similarity) + " " +
+            ai
+
         ).toLowerCase();
 
-        if(search && !text.includes(search))
+
+        if (
+            search &&
+            !searchableText.includes(search)
+        ) {
             return;
+        }
 
-        if(filter!=="all" &&
-           row.status.toLowerCase()!==filter)
+
+        // --------------------------------------------------
+        // Status Filter
+        // --------------------------------------------------
+
+        if (
+            filter !== "all" &&
+            status.toLowerCase() !== filter
+        ) {
             return;
+        }
 
-        const tr=document.createElement("tr");
 
-        switch(row.status){
+        visibleRows++;
 
-            case "Added":
 
-                tr.style.background="#dcfce7";
+        // --------------------------------------------------
+        // Status Class
+        // --------------------------------------------------
 
-                break;
+        let statusClass = "status-equal";
 
-            case "Deleted":
+        if (status === "Added") {
 
-                tr.style.background="#fee2e2";
+            statusClass = "status-added";
 
-                break;
+        }
+        else if (status === "Deleted") {
 
-            case "Modified":
+            statusClass = "status-deleted";
 
-                tr.style.background="#fef3c7";
+        }
+        else if (status === "Modified") {
 
-                break;
+            statusClass = "status-modified";
 
         }
 
-        tr.innerHTML=`
 
-            <td>${escapeHtml(row.old)}</td>
+        // --------------------------------------------------
+        // AI Explanation
+        // --------------------------------------------------
 
-            <td>${escapeHtml(row.new)}</td>
+        let aiText = ai.trim();
+
+        if (!aiText) {
+
+            aiText = "No AI explanation available.";
+
+        }
+
+
+        // --------------------------------------------------
+        // Create Table Row
+        // --------------------------------------------------
+
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+
+            <!-- OLD CONFIG -->
+
+            <td>
+                ${escapeHtml(oldValue)}
+            </td>
+
+
+            <!-- NEW CONFIG -->
+
+            <td>
+                ${escapeHtml(newValue)}
+            </td>
+
+
+            <!-- STATUS -->
 
             <td>
 
-                <span class="status ${row.status.toLowerCase()}">
+                <span class="status-badge ${statusClass}">
 
-                ${row.status}
+                    ${escapeHtml(status)}
 
                 </span>
 
             </td>
 
-            <td>${escapeHtml(row.ai || "-")}</td>
+
+            <!-- SIMILARITY -->
+
+            <td class="similarity-cell">
+
+                ${escapeHtml(String(similarity))}
+
+            </td>
+
+
+            <!-- AI EXPLANATION -->
+
+            <td>
+
+                <div class="ai-explanation">
+
+                    ${escapeHtml(aiText)}
+
+                </div>
+
+            </td>
 
         `;
+
 
         tbody.appendChild(tr);
 
     });
 
+
+    // ------------------------------------------------------
+    // No Results
+    // ------------------------------------------------------
+
+    if (visibleRows === 0) {
+
+        tbody.innerHTML = `
+
+            <tr class="empty-row">
+
+                <td colspan="5">
+
+                    No matching comparison results.
+
+                </td>
+
+            </tr>
+
+        `;
+
+    }
+
 }
 
+// ==========================================================
+// PREVIEW
+// ==========================================================
 
-// ==========================================
-// Preview
-// ==========================================
+function updatePreview(rows) {
 
-function updatePreview(rows){
+    const preview =
+        document.getElementById("previewArea");
 
-    const preview=document.getElementById("previewArea");
+    if (!preview) {
+        return;
+    }
 
-    if(!preview) return;
 
-    let html="<table>";
+    if (
+        !Array.isArray(rows) ||
+        rows.length === 0
+    ) {
 
-    html+=`
+        preview.innerHTML =
+            "No preview available.";
 
-    <tr>
+        return;
 
-        <th>Old</th>
+    }
 
-        <th>New</th>
 
-        <th>Status</th>
+    let html = `
 
-    </tr>
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+
+                        <th>Old</th>
+
+                        <th>New</th>
+
+                        <th>Status</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
 
     `;
 
-    rows.slice(0,25).forEach(r=>{
 
-        html+=`
+    rows.slice(0, 25).forEach(row => {
 
-        <tr>
+        html += `
 
-            <td>${escapeHtml(r.old)}</td>
+            <tr>
 
-            <td>${escapeHtml(r.new)}</td>
+                <td>
+                    ${escapeHtml(row.old ?? "")}
+                </td>
 
-            <td>${r.status}</td>
+                <td>
+                    ${escapeHtml(row.new ?? "")}
+                </td>
 
-        </tr>
+                <td>
+                    ${escapeHtml(row.status ?? "")}
+                </td>
+
+            </tr>
 
         `;
 
     });
 
-    html+="</table>";
 
-    preview.innerHTML=html;
+    html += `
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    `;
+
+
+    preview.innerHTML = html;
 
 }
 
 
-// ==========================================
-// System Information
-// ==========================================
+// ==========================================================
+// SYSTEM INFORMATION
+// ==========================================================
 
-function updateSystemInfo(info){
+function updateSystemInfo(info) {
 
-    const div=document.getElementById("systemInfo");
+    const div =
+        document.getElementById("systemInfo");
 
-    if(!div) return;
+    if (!div || !info) {
+        return;
+    }
 
-    div.innerHTML=`
 
-    <p><b>Comparison Engine:</b> ${info.engine}</p>
+    div.innerHTML = `
 
-    <p><b>Execution Time:</b> ${info.execution} sec</p>
+        <p>
 
-    <p><b>Generated:</b> ${info.generated}</p>
+            <b>Comparison Engine:</b>
+
+            ${escapeHtml(info.engine ?? "-")}
+
+        </p>
+
+        <p>
+
+            <b>Execution Time:</b>
+
+            ${escapeHtml(
+                String(info.execution ?? "-")
+            )}
+
+            sec
+
+        </p>
+
+        <p>
+
+            <b>Generated:</b>
+
+            ${escapeHtml(
+                info.generated ?? "-"
+            )}
+
+        </p>
 
     `;
 
 }
 
 
-// ==========================================
-// Loader
-// ==========================================
+// ==========================================================
+// DOWNLOAD
+// ==========================================================
 
-function showLoader(){
+function initializeDownload() {
 
-    if(document.getElementById("loader")) return;
+    const download =
+        document.getElementById("downloadBtn");
 
-    const overlay=document.createElement("div");
+    if (!download) {
+        return;
+    }
 
-    overlay.id="loader";
 
-    overlay.innerHTML=`
+    download.addEventListener(
+        "click",
+        () => {
 
-    <div class="loader-box">
+            window.location.href =
+                "/download";
 
-        <div class="spinner"></div>
+        }
+    );
 
-        <h3>Comparing Logs...</h3>
+}
 
-        <p>Please wait while AI analyzes your files.</p>
 
-    </div>
+// ==========================================================
+// LOADER
+// ==========================================================
+
+function showLoader() {
+
+    if (
+        document.getElementById("loader")
+    ) {
+
+        return;
+
+    }
+
+
+    const overlay =
+        document.createElement("div");
+
+
+    overlay.id = "loader";
+
+
+    overlay.innerHTML = `
+
+        <div class="loader-box">
+
+            <div class="spinner"></div>
+
+            <h3>
+                Comparing Logs...
+            </h3>
+
+            <p>
+                Please wait while AI analyzes your files.
+            </p>
+
+        </div>
 
     `;
+
 
     document.body.appendChild(overlay);
 
 }
 
-function hideLoader(){
 
-    const loader=document.getElementById("loader");
+function hideLoader() {
 
-    if(loader){
+    const loader =
+        document.getElementById("loader");
+
+
+    if (loader) {
 
         loader.remove();
 
@@ -481,49 +957,106 @@ function hideLoader(){
 }
 
 
-// ==========================================
-// Toast
-// ==========================================
+// ==========================================================
+// TOAST
+// ==========================================================
 
-function showToast(message,color="#2563eb"){
+function showToast(
+    message,
+    color = "#2563eb"
+) {
 
-    const toast=document.createElement("div");
+    const toast =
+        document.createElement("div");
 
-    toast.innerHTML=message;
 
-    toast.style.position="fixed";
-    toast.style.right="25px";
-    toast.style.top="25px";
-    toast.style.background=color;
-    toast.style.color="#fff";
-    toast.style.padding="15px 25px";
-    toast.style.borderRadius="10px";
-    toast.style.fontWeight="600";
-    toast.style.zIndex="99999";
-    toast.style.boxShadow="0 10px 30px rgba(0,0,0,.2)";
+    toast.innerHTML =
+        escapeHtml(message);
+
+
+    toast.style.position = "fixed";
+
+    toast.style.right = "25px";
+
+    toast.style.top = "25px";
+
+    toast.style.background = color;
+
+    toast.style.color = "#fff";
+
+    toast.style.padding =
+        "15px 25px";
+
+    toast.style.borderRadius =
+        "10px";
+
+    toast.style.fontWeight =
+        "600";
+
+    toast.style.zIndex =
+        "99999";
+
+    toast.style.boxShadow =
+        "0 10px 30px rgba(0,0,0,.2)";
+
 
     document.body.appendChild(toast);
 
-    setTimeout(()=>{
+
+    setTimeout(() => {
 
         toast.remove();
 
-    },3000);
+    }, 3000);
 
 }
 
 
-// ==========================================
-// Escape HTML
-// ==========================================
+// ==========================================================
+// SET TEXT
+// ==========================================================
 
-function escapeHtml(text){
+function setText(id, value) {
 
-    if(text===null || text===undefined)
+    const element =
+        document.getElementById(id);
+
+    if (element) {
+
+        element.textContent =
+            value;
+
+    }
+
+}
+
+
+// ==========================================================
+// ESCAPE HTML
+// ==========================================================
+
+function escapeHtml(text) {
+
+    if (
+        text === null ||
+        text === undefined
+    ) {
+
         return "";
 
-    return text
-        .replace(/&/g,"&amp;")
-        .replace(/</g,"&lt;")
-        .replace(/>/g,"&gt;");
+    }
+
+
+    return String(text)
+
+        .replace(/&/g, "&amp;")
+
+        .replace(/</g, "&lt;")
+
+        .replace(/>/g, "&gt;")
+
+        .replace(/"/g, "&quot;")
+
+        .replace(/'/g, "&#039;");
+
 }
