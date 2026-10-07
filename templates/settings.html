@@ -26,7 +26,11 @@
          SIDEBAR
     ====================================================== -->
 
+
     <aside class="sidebar">
+
+
+        <!-- LOGO -->
 
         <div class="logo">
 
@@ -37,9 +41,15 @@
         </div>
 
 
+        <!-- NAVIGATION -->
+
         <ul class="sidebar-menu">
 
-            <li>
+
+            <!-- DASHBOARD -->
+
+            <li class="{% if request.endpoint == 'index' %}active{% endif %}">
+
                 <a href="{{ url_for('index') }}">
 
                     <i class="fa-solid fa-house"></i>
@@ -47,10 +57,14 @@
                     <span>Dashboard</span>
 
                 </a>
+
             </li>
 
 
-            <li>
+            <!-- UPLOAD LOGS -->
+
+            <li class="{% if request.endpoint == 'uploads' %}active{% endif %}">
+
                 <a href="{{ url_for('uploads') }}">
 
                     <i class="fa-solid fa-file-arrow-up"></i>
@@ -58,10 +72,29 @@
                     <span>Upload Logs</span>
 
                 </a>
+
             </li>
 
 
-            <li>
+            <!-- LOGS DOWNLOAD -->
+
+            <li class="{% if request.endpoint == 'logs_download' %}active{% endif %}">
+
+                <a href="{{ url_for('logs_download') }}">
+
+                    <i class="fa-solid fa-download"></i>
+
+                    <span>Logs Download</span>
+
+                </a>
+
+            </li>
+
+
+            <!-- REPORTS -->
+
+            <li class="{% if request.endpoint == 'reports' %}active{% endif %}">
+
                 <a href="{{ url_for('reports') }}">
 
                     <i class="fa-solid fa-chart-column"></i>
@@ -69,10 +102,14 @@
                     <span>Reports</span>
 
                 </a>
+
             </li>
 
 
-            <li class="active">
+            <!-- SETTINGS -->
+
+            <li class="{% if request.endpoint == 'settings' %}active{% endif %}">
+
                 <a href="{{ url_for('settings') }}">
 
                     <i class="fa-solid fa-gear"></i>
@@ -80,7 +117,9 @@
                     <span>Settings</span>
 
                 </a>
+
             </li>
+
 
         </ul>
 

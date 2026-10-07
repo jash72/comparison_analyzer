@@ -175,7 +175,9 @@ def download_upload(filename):
         as_attachment=True
     )
 
-
+@app.route("/logs-download")
+def logs_download():
+    return render_template("logs_download.html")
 # =========================================================
 # DELETE UPLOADED LOG
 # =========================================================

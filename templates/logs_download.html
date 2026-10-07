@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Logs Download - AI Device Log Analyzer</title>
+
+    <!-- =====================================================
+         GOOGLE FONT
+    ====================================================== -->
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+
+    <!-- =====================================================
+         FONT AWESOME
+    ====================================================== -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+
+
+    <!-- =====================================================
+         EXISTING APPLICATION CSS
+    ====================================================== -->
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+
+<body>
+
+<div class="wrapper">
+
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
+
+    <aside class="sidebar">
+
+
+        <!-- LOGO -->
+
+        <div class="logo">
+
+            <i class="fa-solid fa-microchip"></i>
+
+            <h2>AI Log Analyzer</h2>
+
+        </div>
+
+
+        <!-- NAVIGATION -->
+
+        <ul class="sidebar-menu">
+
+
+            <!-- DASHBOARD -->
+
+            <li class="{% if request.endpoint == 'index' %}active{% endif %}">
+
+                <a href="{{ url_for('index') }}">
+
+                    <i class="fa-solid fa-house"></i>
+
+                    <span>Dashboard</span>
+
+                </a>
+
+            </li>
+
+
+            <!-- UPLOAD LOGS -->
+
+            <li class="{% if request.endpoint == 'uploads' %}active{% endif %}">
+
+                <a href="{{ url_for('uploads') }}">
+
+                    <i class="fa-solid fa-file-arrow-up"></i>
+
+                    <span>Upload Logs</span>
+
+                </a>
+
+            </li>
+
+
+            <!-- LOGS DOWNLOAD -->
+
+            <li class="{% if request.endpoint == 'logs_download' %}active{% endif %}">
+
+                <a href="{{ url_for('logs_download') }}">
+
+                    <i class="fa-solid fa-download"></i>
+
+                    <span>Logs Download</span>
+
+                </a>
+
+            </li>
+
+
+            <!-- REPORTS -->
+
+            <li class="{% if request.endpoint == 'reports' %}active{% endif %}">
+
+                <a href="{{ url_for('reports') }}">
+
+                    <i class="fa-solid fa-chart-column"></i>
+
+                    <span>Reports</span>
+
+                </a>
+
+            </li>
+
+
+            <!-- SETTINGS -->
+
+            <li class="{% if request.endpoint == 'settings' %}active{% endif %}">
+
+                <a href="{{ url_for('settings') }}">
+
+                    <i class="fa-solid fa-gear"></i>
+
+                    <span>Settings</span>
+
+                </a>
+
+            </li>
+
+
+        </ul>
+
+    </aside>
+
+
+    <!-- =====================================================
+         MAIN CONTENT
+    ====================================================== -->
+
+    <main class="main">
+
+
+        <!-- =================================================
+             PAGE HEADER
+        ================================================== -->
+
+        <header>
+
+
+            <div class="header-left">
+
+                <h1>
+
+                    <span class="header-icon">📥</span>
+
+                    Logs Download
+
+                </h1>
+
+
+                <p>
+
+                    Download current logs from selected infrastructure devices.
+
+                </p>
+
+            </div>
+
+
+            <!-- ADMIN -->
+
+            <div class="user">
+
+                <i class="fa-solid fa-circle-user"></i>
+
+                <span>Admin</span>
+
+            </div>
+
+
+        </header>
+
+
+
+        <!-- =================================================
+             PAGE CONTENT
+        ================================================== -->
+
+        <section class="logs-download-section">
+
+
+            <!-- =================================================
+                 CHANGE INFORMATION
+            ================================================== -->
+
+            <div class="logs-card">
+
+
+                <div class="logs-card-title">
+
+                    <div>
+
+                        <h2>
+
+                            <i class="fa-solid fa-ticket"></i>
+
+                            Change Information
+
+                        </h2>
+
+
+                        <p>
+
+                            Enter the change ID associated with this
+                            log collection.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <div class="change-id-group">
+
+
+                    <label for="changeId">
+
+                        Change ID
+
+                    </label>
+
+
+                    <input
+                        type="text"
+                        id="changeId"
+                        name="changeId"
+                        placeholder="Example: CHG010283"
+                        maxlength="50"
+                        autocomplete="off"
+                    >
+
+
+                    <small>
+
+                        The downloaded logs will be stored under
+                        this Change ID.
+
+                    </small>
+
+
+                </div>
+
+
+            </div>
+
+
+
+            <!-- =================================================
+                 DEVICE SELECTION
+            ================================================== -->
+
+            <div class="logs-card">
+
+
+                <!-- CARD HEADER -->
+
+                <div class="logs-card-title">
+
+
+                    <div>
+
+                        <h2>
+
+                            <i class="fa-solid fa-server"></i>
+
+                            Select Devices
+
+                        </h2>
+
+
+                        <p>
+
+                            Select one or more devices for which
+                            the current logs should be downloaded.
+
+                        </p>
+
+                    </div>
+
+
+                    <!-- SELECTED COUNT -->
+
+                    <div class="selected-device-count">
+
+                        <strong id="selectedDeviceCount">0</strong>
+
+                        <span>Selected</span>
+
+                    </div>
+
+
+                </div>
+
+
+
+                <!-- =================================================
+                     SEARCH / CONTROLS
+                ================================================== -->
+
+                <div class="logs-device-controls">
+
+
+                    <!-- SEARCH -->
+
+                    <div class="logs-search">
+
+                        <i class="fa-solid fa-magnifying-glass"></i>
+
+
+                        <input
+                            type="text"
+                            id="deviceSearch"
+                            placeholder="Search devices..."
+                            autocomplete="off"
+                        >
+
+                    </div>
+
+
+                    <!-- SELECT ALL -->
+
+                    <button
+                        type="button"
+                        id="selectAllBtn"
+                        class="logs-secondary-btn">
+
+                        <i class="fa-solid fa-check-double"></i>
+
+                        Select All
+
+                    </button>
+
+
+                    <!-- CLEAR ALL -->
+
+                    <button
+                        type="button"
+                        id="clearAllBtn"
+                        class="logs-secondary-btn">
+
+                        <i class="fa-solid fa-xmark"></i>
+
+                        Clear All
+
+                    </button>
+
+
+                </div>
+
+
+
+                <!-- =================================================
+                     DEVICE LIST
+                ================================================== -->
+
+                <div
+                    id="deviceList"
+                    class="logs-device-list">
+
+
+                    <!-- =================================================
+                         DEVICE: MDCPCINONPROM
+                    ================================================== -->
+
+                    <label
+                        class="logs-device-row"
+                        data-device-name="MDCPCINONPROM">
+
+
+                        <input
+                            type="checkbox"
+                            class="device-checkbox"
+                            value="MDCPCINONPROM"
+                        >
+
+
+                        <!-- CHECKBOX -->
+
+                        <span class="logs-checkbox">
+
+                            <i class="fa-solid fa-check"></i>
+
+                        </span>
+
+
+                        <!-- DEVICE ICON -->
+
+                        <span class="logs-device-icon">
+
+                            <i class="fa-solid fa-server"></i>
+
+                        </span>
+
+
+                        <!-- DEVICE NAME -->
+
+                        <span class="logs-device-name">
+
+                            <strong>MDCPCINONPROM</strong>
+
+                            <small>Cisco Device</small>
+
+                        </span>
+
+
+                        <!-- SCRIPT STATUS -->
+
+                        <span class="logs-device-status">
+
+                            <i class="fa-solid fa-circle"></i>
+
+                            Available
+
+                        </span>
+
+
+                    </label>
+
+
+
+                    <!-- =================================================
+                         DEVICE: MDCPCINONPROD
+                    ================================================== -->
+
+                    <label
+                        class="logs-device-row"
+                        data-device-name="MDCPCINONPROD">
+
+
+                        <input
+                            type="checkbox"
+                            class="device-checkbox"
+                            value="MDCPCINONPROD"
+                        >
+
+
+                        <span class="logs-checkbox">
+
+                            <i class="fa-solid fa-check"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-icon">
+
+                            <i class="fa-solid fa-server"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-name">
+
+                            <strong>MDCPCINONPROD</strong>
+
+                            <small>Cisco Device</small>
+
+                        </span>
+
+
+                        <span class="logs-device-status">
+
+                            <i class="fa-solid fa-circle"></i>
+
+                            Available
+
+                        </span>
+
+
+                    </label>
+
+
+
+                    <!-- =================================================
+                         DEVICE: MDCPCINONDEV
+                    ================================================== -->
+
+                    <label
+                        class="logs-device-row"
+                        data-device-name="MDCPCINONDEV">
+
+
+                        <input
+                            type="checkbox"
+                            class="device-checkbox"
+                            value="MDCPCINONDEV"
+                        >
+
+
+                        <span class="logs-checkbox">
+
+                            <i class="fa-solid fa-check"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-icon">
+
+                            <i class="fa-solid fa-server"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-name">
+
+                            <strong>MDCPCINONDEV</strong>
+
+                            <small>Cisco Device</small>
+
+                        </span>
+
+
+                        <span class="logs-device-status">
+
+                            <i class="fa-solid fa-circle"></i>
+
+                            Available
+
+                        </span>
+
+
+                    </label>
+
+
+
+                    <!-- =================================================
+                         DEVICE: XYZSWITCH01
+                    ================================================== -->
+
+                    <label
+                        class="logs-device-row"
+                        data-device-name="XYZSWITCH01">
+
+
+                        <input
+                            type="checkbox"
+                            class="device-checkbox"
+                            value="XYZSWITCH01"
+                        >
+
+
+                        <span class="logs-checkbox">
+
+                            <i class="fa-solid fa-check"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-icon">
+
+                            <i class="fa-solid fa-network-wired"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-name">
+
+                            <strong>XYZSWITCH01</strong>
+
+                            <small>Network Switch</small>
+
+                        </span>
+
+
+                        <span class="logs-device-status">
+
+                            <i class="fa-solid fa-circle"></i>
+
+                            Available
+
+                        </span>
+
+
+                    </label>
+
+
+
+                    <!-- =================================================
+                         DEVICE: ABCROUTER01
+                    ================================================== -->
+
+                    <label
+                        class="logs-device-row"
+                        data-device-name="ABCROUTER01">
+
+
+                        <input
+                            type="checkbox"
+                            class="device-checkbox"
+                            value="ABCROUTER01"
+                        >
+
+
+                        <span class="logs-checkbox">
+
+                            <i class="fa-solid fa-check"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-icon">
+
+                            <i class="fa-solid fa-router"></i>
+
+                        </span>
+
+
+                        <span class="logs-device-name">
+
+                            <strong>ABCROUTER01</strong>
+
+                            <small>Cisco Router</small>
+
+                        </span>
+
+
+                        <span class="logs-device-status">
+
+                            <i class="fa-solid fa-circle"></i>
+
+                            Available
+
+                        </span>
+
+
+                    </label>
+
+
+                </div>
+
+
+
+                <!-- NO SEARCH RESULTS -->
+
+                <div
+                    id="noDevicesFound"
+                    style="display:none; text-align:center; padding:30px; color:var(--sub);">
+
+                    <i
+                        class="fa-solid fa-server"
+                        style="font-size:28px; margin-bottom:10px;">
+                    </i>
+
+                    <p style="margin:0; font-weight:500;">
+
+                        No devices found.
+
+                    </p>
+
+                    <small>
+
+                        Try another device name.
+
+                    </small>
+
+                </div>
+
+
+            </div>
+
+
+
+            <!-- =================================================
+                 DOWNLOAD ACTION
+            ================================================== -->
+
+            <div class="logs-card logs-download-action">
+
+
+                <div class="logs-download-info">
+
+
+                    <div class="logs-download-icon">
+
+                        <i class="fa-solid fa-file-excel"></i>
+
+                    </div>
+
+
+                    <div>
+
+                        <h2>
+
+                            Download Current Logs
+
+                        </h2>
+
+
+                        <p>
+
+                            The appropriate PowerShell script will
+                            be executed for each selected device.
+
+                        </p>
+
+                    </div>
+
+
+                </div>
+
+
+                <button
+                    type="button"
+                    id="downloadLogsBtn"
+                    class="download-btn">
+
+                    <i class="fa-solid fa-download"></i>
+
+                    Download Current Logs
+
+                </button>
+
+
+            </div>
+
+
+
+            <!-- =================================================
+                 DOWNLOAD STATUS
+            ================================================== -->
+
+            <div
+                class="logs-card"
+                id="downloadStatusCard"
+                style="display:none;">
+
+
+                <div class="logs-card-title">
+
+
+                    <div>
+
+                        <h2>
+
+                            <i class="fa-solid fa-list-check"></i>
+
+                            Download Status
+
+                        </h2>
+
+
+                        <p>
+
+                            Status of the current device log collection.
+
+                        </p>
+
+                    </div>
+
+
+                </div>
+
+
+                <!-- STATUS LIST -->
+
+                <div id="downloadStatusList"></div>
+
+
+            </div>
+
+
+
+        </section>
+
+
+    </main>
+
+</div>
+
+
+
+<!-- =====================================================
+     LOGS DOWNLOAD JAVASCRIPT
+====================================================== -->
+
+<script
+    src="{{ url_for('static', filename='js/logs_download.js') }}">
+</script>
+
+
+</body>
+
+</html>

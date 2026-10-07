@@ -226,7 +226,7 @@ async function compareLogs(event) {
         document.getElementById("compareBtn");
 
     if (compareButton) {
-
+        showLoader();
         compareButton.disabled = true;
 
         compareButton.innerHTML = `
@@ -557,7 +557,6 @@ function refreshTable() {
 
         const status = String(row.status ?? "");
 
-        // THIS WAS MISSING
         const similarity = row.similarity ?? 0;
 
         const ai = String(row.ai ?? "");
