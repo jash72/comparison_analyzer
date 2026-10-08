@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from rapidfuzz import fuzz
+import time
 
 
 @dataclass
@@ -11,31 +12,55 @@ class DiffRow:
 
 
 class LCSDiff:
-
+    
     def compare(self, old_lines, new_lines):
 
         old_lines = list(old_lines)
         new_lines = list(new_lines)
 
+        total_old = len(old_lines)
+        total_new = len(new_lines)
+
+        print("\n" + "=" * 80)
+        print("[DIFF] Starting comparison")
+        print(f"[DIFF] OLD lines : {total_old:,}")
+        print(f"[DIFF] NEW lines : {total_new:,}")
+        print("=" * 80)
+
+        start_time = time.perf_counter()
+
         rows = []
 
-        # ---------------------------------------------------------
-        # Build lookup table for NEW lines
-        #
-        # line -> list of positions
-        #
-        # This is O(n), much faster than LCS matrix.
-        # ---------------------------------------------------------
+        # =========================================================
+        # STEP 1 - Build NEW line index
+        # =========================================================
+
+        print("\n[DIFF] Building NEW line index...")
+
+        index_start = time.perf_counter()
 
         new_index = {}
 
         for index, line in enumerate(new_lines):
-
             new_index.setdefault(line, []).append(index)
 
-        # ---------------------------------------------------------
-        # Find exact matching lines
-        # ---------------------------------------------------------
+        index_elapsed = time.perf_counter() - index_start
+
+        print(
+            f"[DIFF] NEW index completed in "
+            f"{self.format_time(index_elapsed)}"
+        )
+
+        print(
+            f"[DIFF] Unique NEW lines: "
+            f"{len(new_index):,}"
+        )
+
+        # =========================================================
+        # STEP 2 - Match OLD lines
+        # =========================================================
+
+        print("\n[DIFF] Matching OLD lines...")
 
         old_positions = []
         new_positions = []
@@ -44,87 +69,315 @@ class LCSDiff:
 
         last_new_position = -1
 
+        progress_step = 10000
+        next_progress = progress_step
+
+        match_start = time.perf_counter()
+
         for old_position, old_line in enumerate(old_lines):
 
             positions = new_index.get(old_line)
 
-            if not positions:
-                continue
+            if positions:
 
-            # Find the first unused position after previous match
-            selected = None
+                selected = None
 
-            for position in positions:
+                for position in positions:
 
-                if position > last_new_position and position not in used_new:
-                    selected = position
-                    break
+                    if (
+                        position > last_new_position
+                        and position not in used_new
+                    ):
+                        selected = position
+                        break
 
-            if selected is not None:
+                if selected is not None:
 
-                old_positions.append(old_position)
-                new_positions.append(selected)
+                    old_positions.append(old_position)
+                    new_positions.append(selected)
 
-                used_new.add(selected)
-                last_new_position = selected
+                    used_new.add(selected)
 
-        # ---------------------------------------------------------
-        # Build matching anchors
-        # ---------------------------------------------------------
+                    last_new_position = selected
 
-        anchors = list(
-            zip(old_positions, new_positions)
+            # =====================================================
+            # Progress reporting
+            # =====================================================
+
+            processed = old_position + 1
+
+            if processed >= next_progress:
+
+                elapsed = (
+                    time.perf_counter()
+                    - match_start
+                )
+
+                lines_per_second = (
+                    processed / elapsed
+                    if elapsed > 0
+                    else 0
+                )
+
+                remaining_lines = (
+                    total_old - processed
+                )
+
+                estimated_remaining = (
+                    remaining_lines / lines_per_second
+                    if lines_per_second > 0
+                    else 0
+                )
+
+                percentage = (
+                    processed / total_old
+                ) * 100
+
+                print(
+                    f"[DIFF] "
+                    f"{processed:,}/{total_old:,} "
+                    f"({percentage:6.2f}%) | "
+                    f"Elapsed: {self.format_time(elapsed)} | "
+                    f"Speed: {lines_per_second:,.0f} lines/sec | "
+                    f"ETA: {self.format_time(estimated_remaining)}"
+                )
+
+                next_progress += progress_step
+
+        match_elapsed = (
+            time.perf_counter()
+            - match_start
         )
 
-        # ---------------------------------------------------------
-        # Process sections between exact matches
-        # ---------------------------------------------------------
+        print(
+            f"\n[DIFF] Matching completed: "
+            f"{total_old:,}/{total_old:,} (100.00%)"
+        )
+
+        print(
+            f"[DIFF] Matching time: "
+            f"{self.format_time(match_elapsed)}"
+        )
+
+        print(
+            f"[DIFF] Average speed: "
+            f"{total_old / match_elapsed:,.0f} lines/sec"
+        )
+
+        print(
+            f"[DIFF] Exact matching anchors: "
+            f"{len(old_positions):,}"
+        )
+
+        # =========================================================
+        # STEP 3 - Process changed sections
+        # =========================================================
+
+        print("\n[DIFF] Processing changed sections...")
 
         old_start = 0
         new_start = 0
 
-        for old_anchor, new_anchor in anchors:
+        anchor_count = len(old_positions)
 
-            old_block = old_lines[
-                old_start:old_anchor
-            ]
+        section_start = time.perf_counter()
 
-            new_block = new_lines[
-                new_start:new_anchor
-            ]
+        next_anchor_progress = 1000
+
+        if anchor_count > 0:
+
+            for anchor_number, (
+                old_anchor,
+                new_anchor
+            ) in enumerate(
+                zip(
+                    old_positions,
+                    new_positions
+                ),
+                start=1
+            ):
+
+                old_block = old_lines[
+                    old_start:old_anchor
+                ]
+
+                new_block = new_lines[
+                    new_start:new_anchor
+                ]
+
+                rows.extend(
+                    self.process_changed_block(
+                        old_block,
+                        new_block
+                    )
+                )
+
+                rows.append(
+                    DiffRow(
+                        old_lines[old_anchor],
+                        new_lines[new_anchor],
+                        "Equal",
+                        100
+                    )
+                )
+
+                old_start = old_anchor + 1
+                new_start = new_anchor + 1
+
+                # =================================================
+                # Section progress
+                # =================================================
+
+                if anchor_number >= next_anchor_progress:
+
+                    elapsed = (
+                        time.perf_counter()
+                        - section_start
+                    )
+
+                    anchors_per_second = (
+                        anchor_number / elapsed
+                        if elapsed > 0
+                        else 0
+                    )
+
+                    remaining_anchors = (
+                        anchor_count
+                        - anchor_number
+                    )
+
+                    estimated_remaining = (
+                        remaining_anchors
+                        / anchors_per_second
+                        if anchors_per_second > 0
+                        else 0
+                    )
+
+                    percentage = (
+                        anchor_number
+                        / anchor_count
+                    ) * 100
+
+                    print(
+                        f"[DIFF] Sections "
+                        f"{anchor_number:,}/"
+                        f"{anchor_count:,} "
+                        f"({percentage:6.2f}%) | "
+                        f"Elapsed: "
+                        f"{self.format_time(elapsed)} | "
+                        f"Speed: "
+                        f"{anchors_per_second:,.0f} sections/sec | "
+                        f"ETA: "
+                        f"{self.format_time(estimated_remaining)}"
+                    )
+
+                    next_anchor_progress += 1000
+
+        # =========================================================
+        # STEP 4 - Remaining section
+        # =========================================================
+
+        old_remaining = old_lines[old_start:]
+        new_remaining = new_lines[new_start:]
+
+        if old_remaining or new_remaining:
+
+            print(
+                "\n[DIFF] Processing final changed section..."
+            )
+
+            final_start = time.perf_counter()
 
             rows.extend(
                 self.process_changed_block(
-                    old_block,
-                    new_block
+                    old_remaining,
+                    new_remaining
                 )
             )
 
-            # Exact matching line
-            rows.append(
-                DiffRow(
-                    old_lines[old_anchor],
-                    new_lines[new_anchor],
-                    "Equal",
-                    100
-                )
+            final_elapsed = (
+                time.perf_counter()
+                - final_start
             )
 
-            old_start = old_anchor + 1
-            new_start = new_anchor + 1
-
-        # ---------------------------------------------------------
-        # Process remaining section
-        # ---------------------------------------------------------
-
-        rows.extend(
-            self.process_changed_block(
-                old_lines[old_start:],
-                new_lines[new_start:]
+            print(
+                f"[DIFF] Final section completed in "
+                f"{self.format_time(final_elapsed)}"
             )
+
+        # =========================================================
+        # FINAL STATISTICS
+        # =========================================================
+
+        total_elapsed = (
+            time.perf_counter()
+            - start_time
         )
 
+        print("\n" + "=" * 80)
+        print("[DIFF] COMPARISON COMPLETED")
+        print("=" * 80)
+
+        print(
+            f"[DIFF] OLD lines       : "
+            f"{total_old:,}"
+        )
+
+        print(
+            f"[DIFF] NEW lines       : "
+            f"{total_new:,}"
+        )
+
+        print(
+            f"[DIFF] Result rows     : "
+            f"{len(rows):,}"
+        )
+
+        print(
+            f"[DIFF] Total time      : "
+            f"{self.format_time(total_elapsed)}"
+        )
+
+        print(
+            f"[DIFF] Overall speed   : "
+            f"{total_old / total_elapsed:,.0f} lines/sec"
+        )
+
+        print("=" * 80)
+
         return rows
+
+
+    # =============================================================
+    # TIME FORMATTER
+    # =============================================================
+
+    def format_time(self, seconds):
+
+        seconds = max(0, int(seconds))
+
+        hours = seconds // 3600
+        minutes = (seconds % 3600) // 60
+        secs = seconds % 60
+
+        if hours > 0:
+
+            return (
+                f"{hours}h "
+                f"{minutes:02d}m "
+                f"{secs:02d}s"
+            )
+
+        if minutes > 0:
+
+            return (
+                f"{minutes}m "
+                f"{secs:02d}s"
+            )
+        
+        return f"{secs}s"
+        
+
 
     # =============================================================
     # Process changed block

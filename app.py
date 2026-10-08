@@ -15,7 +15,8 @@ from flask import (
 
 from werkzeug.utils import secure_filename
 
-from engine.diff_engine import LCSDiff
+#from engine.diff_engine import LCSDiff
+from testing_diff import DiffRow, LCSDiff
 from engine.excel_writer import ExcelWriter
 from engine.ai_explainer import OllamaExplainer
 
