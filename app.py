@@ -18,7 +18,6 @@ from werkzeug.utils import secure_filename
 from engine.diff_engine import LCSDiff
 from engine.excel_writer import ExcelWriter
 from engine.ai_explainer import OllamaExplainer
-from engine.test_engine import HirschbergDiff
 
 
 # =========================================================
@@ -770,7 +769,7 @@ def compare():
 
     try:
 
-        diff = HirschbergDiff()
+        diff = LCSDiff()
 
 
         result = diff.compare(

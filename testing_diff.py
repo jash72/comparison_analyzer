@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from rapidfuzz import fuzz
 
 
@@ -14,125 +13,124 @@ class DiffRow:
 class LCSDiff:
 
     def compare(self, old_lines, new_lines):
-        """
-        Memory-efficient comparison for large files.
-
-        Does NOT build an m x n LCS matrix.
-
-        Returns:
-            Equal
-            Added
-            Deleted
-            Modified
-        """
-
-        # ---------------------------------------------------------
-        # Normalize input
-        # ---------------------------------------------------------
 
         old_lines = list(old_lines)
         new_lines = list(new_lines)
 
-        # ---------------------------------------------------------
-        # SequenceMatcher
-        #
-        # This replaces the huge LCS DP matrix.
-        # ---------------------------------------------------------
-
-        matcher = SequenceMatcher(
-            None,
-            old_lines,
-            new_lines,
-            autojunk=False
-        )
-
-        opcodes = matcher.get_opcodes()
-
         rows = []
 
         # ---------------------------------------------------------
-        # Process matching blocks
+        # Build lookup table for NEW lines
+        #
+        # line -> list of positions
+        #
+        # This is O(n), much faster than LCS matrix.
         # ---------------------------------------------------------
 
-        for tag, i1, i2, j1, j2 in opcodes:
+        new_index = {}
 
-            # =====================================================
-            # EQUAL
-            # =====================================================
+        for index, line in enumerate(new_lines):
 
-            if tag == "equal":
+            new_index.setdefault(line, []).append(index)
 
-                for old_line, new_line in zip(
-                    old_lines[i1:i2],
-                    new_lines[j1:j2]
-                ):
+        # ---------------------------------------------------------
+        # Find exact matching lines
+        # ---------------------------------------------------------
 
-                    rows.append(
-                        DiffRow(
-                            old_line=old_line,
-                            new_line=new_line,
-                            status="Equal",
-                            similarity=100
-                        )
-                    )
+        old_positions = []
+        new_positions = []
 
-            # =====================================================
-            # DELETE
-            # =====================================================
+        used_new = set()
 
-            elif tag == "delete":
+        last_new_position = -1
 
-                for old_line in old_lines[i1:i2]:
+        for old_position, old_line in enumerate(old_lines):
 
-                    rows.append(
-                        DiffRow(
-                            old_line=old_line,
-                            new_line="",
-                            status="Deleted",
-                            similarity=0
-                        )
-                    )
+            positions = new_index.get(old_line)
 
-            # =====================================================
-            # INSERT
-            # =====================================================
+            if not positions:
+                continue
 
-            elif tag == "insert":
+            # Find the first unused position after previous match
+            selected = None
 
-                for new_line in new_lines[j1:j2]:
+            for position in positions:
 
-                    rows.append(
-                        DiffRow(
-                            old_line="",
-                            new_line=new_line,
-                            status="Added",
-                            similarity=0
-                        )
-                    )
+                if position > last_new_position and position not in used_new:
+                    selected = position
+                    break
 
-            # =====================================================
-            # REPLACE
-            # =====================================================
+            if selected is not None:
 
-            elif tag == "replace":
+                old_positions.append(old_position)
+                new_positions.append(selected)
 
-                old_block = old_lines[i1:i2]
-                new_block = new_lines[j1:j2]
+                used_new.add(selected)
+                last_new_position = selected
 
-                rows.extend(
-                    self.match_modified_blocks(
-                        old_block,
-                        new_block
-                    )
+        # ---------------------------------------------------------
+        # Build matching anchors
+        # ---------------------------------------------------------
+
+        anchors = list(
+            zip(old_positions, new_positions)
+        )
+
+        # ---------------------------------------------------------
+        # Process sections between exact matches
+        # ---------------------------------------------------------
+
+        old_start = 0
+        new_start = 0
+
+        for old_anchor, new_anchor in anchors:
+
+            old_block = old_lines[
+                old_start:old_anchor
+            ]
+
+            new_block = new_lines[
+                new_start:new_anchor
+            ]
+
+            rows.extend(
+                self.process_changed_block(
+                    old_block,
+                    new_block
                 )
+            )
+
+            # Exact matching line
+            rows.append(
+                DiffRow(
+                    old_lines[old_anchor],
+                    new_lines[new_anchor],
+                    "Equal",
+                    100
+                )
+            )
+
+            old_start = old_anchor + 1
+            new_start = new_anchor + 1
+
+        # ---------------------------------------------------------
+        # Process remaining section
+        # ---------------------------------------------------------
+
+        rows.extend(
+            self.process_changed_block(
+                old_lines[old_start:],
+                new_lines[new_start:]
+            )
+        )
 
         return rows
 
-    # -------------------------------------------------------------
-    # Match modified blocks
-    # -------------------------------------------------------------
+    # =============================================================
+    # Process changed block
+    # =============================================================
 
-    def match_modified_blocks(self, old_block, new_block):
+    def process_changed_block(self, old_block, new_block):
 
         result = []
 
@@ -140,48 +138,54 @@ class LCSDiff:
         new_count = len(new_block)
 
         # ---------------------------------------------------------
-        # If only OLD exists -> deleted
+        # Nothing in either side
+        # ---------------------------------------------------------
+
+        if old_count == 0 and new_count == 0:
+            return result
+
+        # ---------------------------------------------------------
+        # Only OLD
         # ---------------------------------------------------------
 
         if new_count == 0:
 
-            for old_line in old_block:
+            for line in old_block:
 
                 result.append(
                     DiffRow(
-                        old_line=old_line,
-                        new_line="",
-                        status="Deleted",
-                        similarity=0
+                        line,
+                        "",
+                        "Deleted",
+                        0
                     )
                 )
 
             return result
 
         # ---------------------------------------------------------
-        # If only NEW exists -> added
+        # Only NEW
         # ---------------------------------------------------------
 
         if old_count == 0:
 
-            for new_line in new_block:
+            for line in new_block:
 
                 result.append(
                     DiffRow(
-                        old_line="",
-                        new_line=new_line,
-                        status="Added",
-                        similarity=0
+                        "",
+                        line,
+                        "Added",
+                        0
                     )
                 )
 
             return result
 
         # ---------------------------------------------------------
-        # Fast path:
+        # Same number of lines
         #
-        # If both blocks contain the same number of lines,
-        # compare them positionally.
+        # Compare positionally.
         # ---------------------------------------------------------
 
         if old_count == new_count:
@@ -204,7 +208,7 @@ class LCSDiff:
 
                 else:
 
-                    score = fuzz.ratio(
+                    similarity = fuzz.ratio(
                         old_line,
                         new_line
                     )
@@ -214,164 +218,304 @@ class LCSDiff:
                             old_line,
                             new_line,
                             "Modified",
-                            int(score)
+                            int(similarity)
                         )
                     )
 
             return result
 
         # ---------------------------------------------------------
-        # Different number of lines.
+        # Different number of lines
         #
-        # Use a smaller SequenceMatcher only for this changed
-        # block instead of the entire file.
+        # Try to identify modified lines without comparing every
+        # OLD line against every NEW line.
         # ---------------------------------------------------------
 
-        matcher = SequenceMatcher(
-            None,
-            old_block,
-            new_block,
-            autojunk=False
+        result.extend(
+            self.match_changed_lines(
+                old_block,
+                new_block
+            )
         )
-
-        for tag, oi1, oi2, nj1, nj2 in matcher.get_opcodes():
-
-            # -----------------------------------------------------
-            # Equal
-            # -----------------------------------------------------
-
-            if tag == "equal":
-
-                for old_line, new_line in zip(
-                    old_block[oi1:oi2],
-                    new_block[nj1:nj2]
-                ):
-
-                    result.append(
-                        DiffRow(
-                            old_line,
-                            new_line,
-                            "Equal",
-                            100
-                        )
-                    )
-
-            # -----------------------------------------------------
-            # Delete
-            # -----------------------------------------------------
-
-            elif tag == "delete":
-
-                for old_line in old_block[oi1:oi2]:
-
-                    result.append(
-                        DiffRow(
-                            old_line,
-                            "",
-                            "Deleted",
-                            0
-                        )
-                    )
-
-            # -----------------------------------------------------
-            # Add
-            # -----------------------------------------------------
-
-            elif tag == "insert":
-
-                for new_line in new_block[nj1:nj2]:
-
-                    result.append(
-                        DiffRow(
-                            "",
-                            new_line,
-                            "Added",
-                            0
-                        )
-                    )
-
-            # -----------------------------------------------------
-            # Replace
-            # -----------------------------------------------------
-
-            elif tag == "replace":
-
-                old_part = old_block[oi1:oi2]
-                new_part = new_block[nj1:nj2]
-
-                result.extend(
-                    self.pair_replace_block(
-                        old_part,
-                        new_part
-                    )
-                )
 
         return result
 
-    # -------------------------------------------------------------
-    # Pair replacement lines
-    # -------------------------------------------------------------
+    # =============================================================
+    # Match changed lines
+    # =============================================================
 
-    def pair_replace_block(self, old_block, new_block):
+    def match_changed_lines(self, old_block, new_block):
 
         result = []
 
-        old_count = len(old_block)
-        new_count = len(new_block)
-
-        common_count = min(
-            old_count,
-            new_count
-        )
-
         # ---------------------------------------------------------
-        # Pair lines positionally first.
+        # Create fingerprints for NEW lines
         #
-        # This is much cheaper than comparing every OLD line
-        # against every NEW line.
+        # First try to find lines with similar structural content.
         # ---------------------------------------------------------
 
-        for i in range(common_count):
+        new_used = set()
 
-            old_line = old_block[i]
-            new_line = new_block[i]
+        # ---------------------------------------------------------
+        # Exact lines inside changed block
+        # ---------------------------------------------------------
 
-            if old_line == new_line:
+        exact_map = {}
+
+        for index, line in enumerate(new_block):
+
+            exact_map.setdefault(
+                line,
+                []
+            ).append(index)
+
+        old_unmatched = []
+
+        for old_index, old_line in enumerate(old_block):
+
+            positions = exact_map.get(old_line)
+
+            selected = None
+
+            if positions:
+
+                for position in positions:
+
+                    if position not in new_used:
+
+                        selected = position
+                        break
+
+            if selected is not None:
+
+                new_used.add(selected)
 
                 result.append(
-                    DiffRow(
-                        old_line,
-                        new_line,
-                        "Equal",
-                        100
+                    (
+                        old_index,
+                        selected,
+                        "Equal"
                     )
                 )
 
             else:
+
+                old_unmatched.append(
+                    old_index
+                )
+
+        # ---------------------------------------------------------
+        # Match remaining lines.
+        #
+        # IMPORTANT:
+        #
+        # We only compare each OLD line with a small window of NEW
+        # lines rather than the entire block.
+        # ---------------------------------------------------------
+
+        unmatched_new = [
+            index
+            for index in range(len(new_block))
+            if index not in new_used
+        ]
+
+        used_new = set(new_used)
+
+        for old_index in old_unmatched:
+
+            old_line = old_block[old_index]
+
+            best_score = 0
+            best_position = None
+
+            # -----------------------------------------------------
+            # Prefer nearby lines.
+            #
+            # Network configuration changes are normally local.
+            # -----------------------------------------------------
+
+            candidates = self.get_candidate_positions(
+                old_index,
+                unmatched_new,
+                window=20
+            )
+
+            for new_index in candidates:
+
+                if new_index in used_new:
+                    continue
+
+                new_line = new_block[new_index]
+
+                # -------------------------------------------------
+                # Quick length filter
+                # -------------------------------------------------
+
+                length_old = len(old_line)
+                length_new = len(new_line)
+
+                if length_old == 0 or length_new == 0:
+                    continue
+
+                length_ratio = min(
+                    length_old,
+                    length_new
+                ) / max(
+                    length_old,
+                    length_new
+                )
+
+                if length_ratio < 0.35:
+                    continue
+
+                # -------------------------------------------------
+                # Similarity
+                # -------------------------------------------------
 
                 score = fuzz.ratio(
                     old_line,
                     new_line
                 )
 
+                if score > best_score:
+
+                    best_score = score
+                    best_position = new_index
+
+            # -----------------------------------------------------
+            # Modified
+            # -----------------------------------------------------
+
+            if best_position is not None and best_score >= 50:
+
+                used_new.add(best_position)
+
                 result.append(
-                    DiffRow(
-                        old_line,
-                        new_line,
+                    (
+                        old_index,
+                        best_position,
                         "Modified",
-                        int(score)
+                        int(best_score)
+                    )
+                )
+
+            else:
+
+                result.append(
+                    (
+                        old_index,
+                        None,
+                        "Deleted"
                     )
                 )
 
         # ---------------------------------------------------------
-        # Remaining OLD lines
+        # Convert matches into output
         # ---------------------------------------------------------
 
-        if old_count > common_count:
+        matched_new = set()
 
-            for old_line in old_block[common_count:]:
+        for item in result:
 
-                result.append(
+            old_index = item[0]
+            new_index = item[1]
+            status = item[2]
+
+            old_line = old_block[old_index]
+
+            if status == "Equal":
+
+                new_line = new_block[new_index]
+
+                matched_new.add(new_index)
+
+                yield_row = DiffRow(
+                    old_line,
+                    new_line,
+                    "Equal",
+                    100
+                )
+
+                yield_result = yield_row
+
+                # append below
+                result_index = yield_result
+
+            elif status == "Modified":
+
+                new_line = new_block[new_index]
+
+                matched_new.add(new_index)
+
+                similarity = item[3]
+
+                yield_result = DiffRow(
+                    old_line,
+                    new_line,
+                    "Modified",
+                    similarity
+                )
+
+            else:
+
+                yield_result = DiffRow(
+                    old_line,
+                    "",
+                    "Deleted",
+                    0
+                )
+
+            # Store separately
+            result_output = yield_result
+
+            # We cannot append to the same tuple list safely here.
+            # handled below
+
+        # ---------------------------------------------------------
+        # Rebuild output cleanly
+        # ---------------------------------------------------------
+
+        output = []
+
+        processed_old = set()
+
+        for item in result:
+
+            old_index = item[0]
+            new_index = item[1]
+            status = item[2]
+
+            processed_old.add(old_index)
+
+            old_line = old_block[old_index]
+
+            if status == "Equal":
+
+                output.append(
+                    DiffRow(
+                        old_line,
+                        new_block[new_index],
+                        "Equal",
+                        100
+                    )
+                )
+
+            elif status == "Modified":
+
+                output.append(
+                    DiffRow(
+                        old_line,
+                        new_block[new_index],
+                        "Modified",
+                        item[3]
+                    )
+                )
+
+                matched_new.add(new_index)
+
+            else:
+
+                output.append(
                     DiffRow(
                         old_line,
                         "",
@@ -381,14 +525,14 @@ class LCSDiff:
                 )
 
         # ---------------------------------------------------------
-        # Remaining NEW lines
+        # Remaining NEW lines = Added
         # ---------------------------------------------------------
 
-        if new_count > common_count:
+        for new_index, new_line in enumerate(new_block):
 
-            for new_line in new_block[common_count:]:
+            if new_index not in matched_new:
 
-                result.append(
+                output.append(
                     DiffRow(
                         "",
                         new_line,
@@ -397,4 +541,29 @@ class LCSDiff:
                     )
                 )
 
-        return result
+        return output
+
+    # =============================================================
+    # Candidate window
+    # =============================================================
+
+    def get_candidate_positions(
+        self,
+        old_index,
+        positions,
+        window=20
+    ):
+
+        candidates = []
+
+        lower = old_index - window
+        upper = old_index + window
+
+        for position in positions:
+
+            if lower <= position <= upper:
+
+                candidates.append(position)
+
+        # If nothing nearby, don't perform a huge search.
+        return candidates
