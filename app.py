@@ -15,8 +15,7 @@ from flask import (
 
 from werkzeug.utils import secure_filename
 
-#from engine.diff_engine import LCSDiff
-from testing_diff import DiffRow, LCSDiff
+from engine.diff_engine import LCSDiff
 from engine.excel_writer import ExcelWriter
 from engine.ai_explainer import OllamaExplainer
 
@@ -818,173 +817,131 @@ def compare():
 
     preview = []
 
+    
+    # =====================================================
+    # AI SETTINGS
+    # =====================================================
 
-    # =====================================================
-    # AI EXPLANATIONS
-    # =====================================================
+    generate_ai = request.form.get("generate_ai") == "true"
+
+    # Checked means unchanged rows should appear in the UI.
+    show_unchanged = (
+        request.form.get("show_unchanged") == "true"
+    )
 
     ai_explanations = []
 
+    ai_ready = False
+    ai_error = None
 
-    # =====================================================
-    # CHECK OLLAMA
-    # =====================================================
-
-    ollama_ok, ollama_info = (
-        ai_explainer.check_connection()
-    )
-
-
-    if not ollama_ok:
-
-        ai_error = (
-
-            "AI unavailable: "
-
-            + str(ollama_info)
-
+    # Do not contact Ollama at all when AI is disabled.
+    if generate_ai:
+        ollama_ok, ollama_info = (
+            ai_explainer.check_connection()
         )
 
-
-    else:
-
-        # -------------------------------------------------
-        # Check installed model
-        # -------------------------------------------------
-
-        model_ok, model_info = (
-            ai_explainer.check_model()
-        )
-
-
-        if not model_ok:
-
-            ai_error = (
-
-                "AI unavailable: Ollama model '"
-
-                + ai_explainer.model
-
-                + "' is not installed. "
-
-                "Run: ollama pull "
-
-                + ai_explainer.model
-
+        if not ollama_ok:
+            ai_error = f"AI unavailable: {ollama_info}"
+        else:
+            model_ok, model_info = (
+                ai_explainer.check_model()
             )
 
-        else:
-
-            ai_error = None
-
+            if not model_ok:
+                ai_error = (
+                    f"AI unavailable: Ollama model "
+                    f"'{ai_explainer.model}' is not installed. "
+                    f"Run: ollama pull {ai_explainer.model}"
+                )
+            else:
+                ai_ready = True
 
     # =====================================================
     # PROCESS DIFF ROWS
     # =====================================================
 
+    preview = []
+
+    added = 0
+    deleted = 0
+    modified = 0
+    equal = 0
+
     for row in result:
 
+        status = str(row.status).strip()
 
         # -------------------------------------------------
-        # Summary
+        # SUMMARY COUNTERS
         # -------------------------------------------------
 
-        if row.status == "Added":
-
+        if status.lower() == "added":
             added += 1
 
-
-        elif row.status == "Deleted":
-
+        elif status.lower() == "deleted":
             deleted += 1
 
-
-        elif row.status == "Modified":
-
+        elif status.lower() == "modified":
             modified += 1
 
-
         else:
-
             equal += 1
-
 
         # -------------------------------------------------
         # AI EXPLANATION
         # -------------------------------------------------
 
-        if ai_error:
+        explanation = ""
 
-            explanation = ai_error
-
-
-        else:
-
-            try:
-                
-
-                explanation = (
-                    ai_explainer.explain(
-
-                        row.old_line,
-
-                        row.new_line,
-
-                        row.status
-
-                    )
-                )
-                
-
-
-            except Exception as e:
-
-                app.logger.exception(
-                    "AI explanation failed"
-                )
-
-
-                explanation = (
-
-                    "AI explanation failed: "
-
-                    + str(e)
-
-                )
-
-
-        # -------------------------------------------------
-        # Store explanation
-        # -------------------------------------------------
-
-        ai_explanations.append(
-            explanation
+        is_unchanged = status.lower() in (
+            "equal",
+            "unchanged",
+            "identical"
         )
 
+        # Never generate AI explanations for unchanged rows.
+        # Never call Ollama if the checkbox is disabled.
+        if generate_ai and not is_unchanged:
+
+            if not ai_ready:
+                explanation = ai_error or "AI unavailable."
+
+            else:
+                try:
+                    explanation = ai_explainer.explain(
+                        row.old_line,
+                        row.new_line,
+                        row.status
+                    )
+
+                except Exception as e:
+                    app.logger.exception(
+                        "AI explanation failed"
+                    )
+
+                    explanation = (
+                        f"AI explanation failed: {e}"
+                    )
+
+        # Keep one explanation per diff row for Excel alignment.
+        ai_explanations.append(explanation)
 
         # -------------------------------------------------
-        # Browser preview
+        # BROWSER PREVIEW
         # -------------------------------------------------
+
+        # Hide unchanged rows only from the UI preview.
+        # Summary counters and Excel data remain complete.
+        if is_unchanged and not show_unchanged:
+            continue
 
         preview.append({
-
-            "old":
-                row.old_line,
-
-            "new":
-                row.new_line,
-
-            "status":
-                row.status,
-
-            "similarity":
-                row.similarity,
-
-            "ai":
-                explanation
-
+            "old": row.old_line,
+            "new": row.new_line,
+            "status": row.status,
+            "similarity": row.similarity,
+            "ai": explanation
         })
-
 
     # =====================================================
     # CREATE OUTPUT FILENAME

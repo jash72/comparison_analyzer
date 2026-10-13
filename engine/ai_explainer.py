@@ -1,8 +1,13 @@
+
 import os
 import requests
 
 
 class OllamaExplainer:
+    """
+    Generate explanations for network device configuration changes
+    using a locally running Ollama model.
+    """
 
     def __init__(
         self,
@@ -10,7 +15,6 @@ class OllamaExplainer:
         model=None,
         timeout=120
     ):
-
         self.base_url = (
             base_url
             or os.getenv(
@@ -29,15 +33,16 @@ class OllamaExplainer:
 
         self.timeout = timeout
 
-
     # =====================================================
-    # CHECK OLLAMA
+    # CHECK OLLAMA CONNECTION
     # =====================================================
 
     def check_connection(self):
+        """
+        Check whether Ollama is running and accessible.
+        """
 
         try:
-
             response = requests.get(
                 f"{self.base_url}/api/version",
                 timeout=10
@@ -48,25 +53,27 @@ class OllamaExplainer:
             return True, response.json()
 
         except requests.exceptions.ConnectionError:
-
             return False, (
                 "Ollama is not running. "
                 "Start Ollama and try again."
             )
 
         except requests.exceptions.RequestException as e:
-
             return False, str(e)
-
 
     # =====================================================
     # CHECK MODEL
     # =====================================================
 
     def check_model(self):
+        """
+        Check whether the configured model is installed.
+
+        Supports exact model names and matching model names
+        with tags.
+        """
 
         try:
-
             response = requests.get(
                 f"{self.base_url}/api/tags",
                 timeout=10
@@ -77,42 +84,182 @@ class OllamaExplainer:
             data = response.json()
 
             models = [
-                model.get("name", "")
-                for model in data.get("models", [])
+                item.get("name", "")
+                for item in data.get("models", [])
             ]
 
-            # Exact model
+            # Exact model match
             if self.model in models:
-
                 return True, models
 
-            # Some Ollama names may include tags
+            # Match model names with different tags
             for installed in models:
-
                 if (
                     installed.split(":")[0]
                     == self.model.split(":")[0]
                 ):
-
                     self.model = installed
-
                     return True, models
 
             return False, models
 
         except requests.exceptions.ConnectionError:
-
-            return False, (
-                "Cannot connect to Ollama."
-            )
+            return False, "Cannot connect to Ollama."
 
         except requests.exceptions.RequestException as e:
-
             return False, str(e)
 
+    # =====================================================
+    # BUILD EXPLANATION PROMPT
+    # =====================================================
+
+    def _build_prompt(
+        self,
+        old_line,
+        new_line,
+        status
+    ):
+        """
+        Create the configuration comparison prompt.
+        """
+
+        old_line = (
+            str(old_line)
+            if old_line is not None
+            else ""
+        )
+
+        new_line = (
+            str(new_line)
+            if new_line is not None
+            else ""
+        )
+
+        status = str(status).strip().lower()
+
+        # Handle unchanged lines without calling Ollama.
+        if (
+            status in ("equal", "unchanged", "identical")
+            or old_line == new_line
+        ):
+            return None
+
+        prompt = f"""
+You are an expert network device configuration comparison assistant.
+
+Compare ONLY the OLD and NEW configuration lines supplied below.
+
+OLD:
+{old_line}
+
+NEW:
+{new_line}
+
+CHANGE TYPE:
+{status}
+
+Explain the change accurately and concisely.
+
+Follow these rules:
+
+1. Identify the exact difference between OLD and NEW.
+
+2. For a modified value, state both the OLD value and NEW value.
+
+3. For an added configuration, identify exactly what was added.
+
+4. For a removed configuration, identify exactly what was removed.
+
+5. Explain the technical purpose of the configuration only when
+   its purpose can reasonably be determined from the supplied lines.
+
+6. Explain why the change may have been made only when the
+   supplied lines provide sufficient evidence.
+
+7. If the exact reason cannot be determined, state:
+   "The exact reason for this change cannot be determined
+   from the supplied lines."
+
+8. Never invent information or assume a business requirement,
+   incident, change request, administrator action, or external event.
+
+9. Never present a possible reason as a confirmed fact.
+
+10. If a reason is only technically plausible, clearly qualify it
+    with wording such as "This may have been changed to..."
+    Do not add speculative reasons just to fill the explanation.
+
+11. Preserve IP addresses, ports, interface names, timestamps,
+    numbers, commands, usernames, identifiers, hostnames, and
+    capitalization exactly.
+
+12. Focus on the smallest meaningful difference.
+
+13. If only a timestamp changed, identify both timestamps.
+
+14. If only a number changed, identify both numbers.
+
+15. Do not provide recommendations, troubleshooting, corrective
+    actions, or judgments about whether the change is good or bad.
+
+16. Do not mention similarity scores or that you are an AI.
+
+17. Return ONLY the explanation, without headings, bullet points,
+    or labels.
+
+18. Prefer 2-4 sentences when an explanation is required.
+    Use one sentence for a very simple change.
+
+Examples:
+
+OLD:
+timeout 30
+
+NEW:
+timeout 60
+
+Expected explanation:
+Timeout changed from 30 to 60. The configured timeout duration
+increased from 30 to 60. The exact reason for this change cannot
+be determined from the supplied lines.
+
+OLD:
+
+NEW:
+ip address 10.10.10.1 255.255.255.0
+
+Expected explanation:
+IP address configuration 10.10.10.1 255.255.255.0 was added.
+The exact reason for adding this configuration cannot be
+determined from the supplied lines.
+
+OLD:
+ip access-group WEB-IN in
+
+NEW:
+
+Expected explanation:
+IP access-group WEB-IN in was removed. The exact reason for
+removing this configuration cannot be determined from the
+supplied lines.
+
+OLD:
+service tcp-keepalives-in
+
+NEW:
+service tcp-keepalives-in
+
+Expected explanation:
+No change. The configuration lines are identical.
+
+Now analyze the supplied configuration lines.
+Return ONLY the explanation.
+"""
+
+        return prompt.strip()
 
     # =====================================================
-    # EXPLAIN
+    # GENERATE EXPLANATION
     # =====================================================
 
     def explain(
@@ -121,313 +268,89 @@ class OllamaExplainer:
         new_line,
         status
     ):
+        """
+        Generate an explanation for one comparison result.
 
-        # -------------------------------------------------
-        # Equal lines do not need AI
-        # -------------------------------------------------
-
-        if status == "Equal":
-
-            return "No change. The configuration lines are identical."
-
-
-        old_line = (
-            str(old_line)
-            if old_line is not None
-            else "[No old value]"
-        )
-
-        new_line = (
-            str(new_line)
-            if new_line is not None
-            else "[No new value]"
-        )
-
-
-        # -------------------------------------------------
-        # Prompt
-        # -------------------------------------------------
-        prompt = f"""
-    You are an expert network device configuration comparison assistant.
-
-Your task is to compare the OLD and NEW configuration lines and explain the change clearly.
-
-OLD:
-{old_line}
-
-NEW:
-{new_line}
-
-Analyze the change using this order:
-
-1. WHAT CHANGED?
-   Identify the exact configuration difference between OLD and NEW.
-
-2. DIFFERENCE:
-   State the OLD value and NEW value, or identify the exact line/keyword/command that was added or removed.
-
-3. PURPOSE:
-   Explain what the changed, added, or removed configuration does, but ONLY when its purpose can be determined from the supplied configuration lines.
-
-4. WHY:
-   Explain why this change may have been made ONLY when the supplied lines provide enough evidence.
-   If the exact reason cannot be determined, clearly state:
-   "The exact reason for this change cannot be determined from the supplied lines."
-
-IMPORTANT RULES:
-
-* Compare ONLY the supplied OLD and NEW lines.
-* Never invent information.
-* Never assume a business requirement, incident, change request, administrator action, application requirement, or external event.
-* Never present a possible reason as a confirmed fact.
-* If a reason is only technically likely, use wording such as:
-  "This may have been changed to..."
-  or
-  "This is commonly used to..."
-* If there is insufficient information to determine the reason, say:
-  "The exact reason for this change cannot be determined from the supplied lines."
-* Do not create a reason just to fill the WHY section.
-* Preserve IP addresses, ports, interface names, timestamps, numbers, commands, usernames, identifiers, hostnames, and capitalization exactly.
-* Focus on the smallest meaningful difference.
-* If only a timestamp changed, identify the OLD and NEW timestamps.
-* If only a number changed, identify the OLD and NEW numbers.
-* If a command or keyword was added, identify exactly what was added.
-* If a command or keyword was removed, identify exactly what was removed.
-* If a value was modified, identify both the OLD and NEW values.
-* Do not provide recommendations.
-* Do not provide troubleshooting.
-* Do not suggest corrective actions.
-* Do not judge whether the change is good or bad.
-* Do not mention similarity scores.
-* Do not mention that you are an AI.
-* Keep the response concise.
-* Return ONLY the explanation.
-* Do not use bullet points, headings, or labels in the final response.
-* Prefer 2-4 sentences when an explanation is required.
-* Use one sentence when the change is extremely simple.
-
-CHANGE TYPE: MODIFIED
-
-Example:
-
-OLD:
-timeout 30
-
-NEW:
-timeout 60
-
-Output:
-"Timeout changed from 30 to 60 seconds. This increases the configured timeout duration from 30 to 60 seconds. The exact reason for this change cannot be determined from the supplied lines."
-
-CHANGE TYPE: MODIFIED
-
-OLD:
-switchport access vlan 10
-
-NEW:
-switchport access vlan 20
-
-Output:
-"Access VLAN changed from 10 to 20. This changes the VLAN assigned to the interface from VLAN 10 to VLAN 20. The exact reason for moving the interface to VLAN 20 cannot be determined from the supplied lines."
-
-CHANGE TYPE: MODIFIED
-
-OLD:
-description PROD-WEB
-
-NEW:
-description PROD-APP
-
-Output:
-"Interface description changed from PROD-WEB to PROD-APP. This changes the descriptive label associated with the interface. The exact reason for changing the description cannot be determined from the supplied lines."
-
-CHANGE TYPE: ADDED
-
-OLD:
-
-NEW:
-ip address 10.10.10.1 255.255.255.0
-
-Output:
-"IP address configuration 10.10.10.1 255.255.255.0 was added. This configures the specified IP address and subnet mask. The exact reason for adding this configuration cannot be determined from the supplied lines."
-
-CHANGE TYPE: ADDED
-
-OLD:
-
-NEW:
-ip access-group WEB-IN in
-
-Output:
-"IP access-group WEB-IN in was added. This applies the WEB-IN access-control configuration to the interface. The exact reason for adding this configuration cannot be determined from the supplied lines."
-
-CHANGE TYPE: REMOVED
-
-OLD:
-ip access-group WEB-IN in
-
-NEW:
-
-Output:
-"IP access-group WEB-IN in was removed. This removes the WEB-IN access-control configuration from the interface. The exact reason for removing this configuration cannot be determined from the supplied lines."
-
-CHANGE TYPE: REMOVED
-
-OLD:
-logging host 10.10.10.50
-
-NEW:
-
-Output:
-"Logging configuration for host 10.10.10.50 was removed. This removes the configured logging destination from the supplied configuration. The exact reason for removing it cannot be determined from the supplied lines."
-
-CHANGE TYPE: MODIFIED
-
-OLD:
-ntp server 10.10.10.10
-
-NEW:
-ntp server 10.10.10.20
-
-Output:
-"NTP server changed from 10.10.10.10 to 10.10.10.20. This changes the configured NTP server endpoint to a different IP address. The exact reason for this change cannot be determined from the supplied lines."
-
-CHANGE TYPE: MODIFIED
-
-OLD:
-interface GigabitEthernet0/1
-description SERVER01
-
-NEW:
-interface GigabitEthernet0/1
-description SERVER02
-
-Output:
-"The interface description changed from SERVER01 to SERVER02. This changes the descriptive label associated with GigabitEthernet0/1. The exact reason for changing the description cannot be determined from the supplied lines."
-
-CHANGE TYPE: IDENTICAL
-
-OLD:
-service tcp-keepalives-in
-
-NEW:
-service tcp-keepalives-in
-
-Output:
-"No change. The configuration lines are identical."
-
-Now analyze the supplied OLD and NEW configuration lines.
-
-Return ONLY the explanation.
+        This method should be called by app.py only when
+        Generate AI Explanations is checked.
         """
 
+        prompt = self._build_prompt(
+            old_line,
+            new_line,
+            status
+        )
 
-        # -------------------------------------------------
-        # Ollama request
-        # -------------------------------------------------
-
-        payload = {
-
-            "model": self.model,
-
-            "prompt": prompt,
-
-            "stream": False,
-
-            "options": {
-
-                "temperature": 0.1,
-
-                "num_ctx": 4096,
-
-                "num_predict": 120
-
-            }
-
-        }
-
-
-        try:
-
-            response = requests.post(
-
-                f"{self.base_url}/api/generate",
-
-                json=payload,
-
-                timeout=self.timeout
-
+        # Identical lines do not require an AI request.
+        if prompt is None:
+            return (
+                "No change. The configuration lines "
+                "are identical."
             )
 
+        payload = {
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            "options": {
+                "temperature": 0.1,
+                "num_ctx": 4096,
+                "num_predict": 180
+            }
+        }
 
-            # ------------------------------------------------
-            # Helpful 404 message
-            # ------------------------------------------------
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/generate",
+                json=payload,
+                timeout=self.timeout
+            )
 
             if response.status_code == 404:
-
                 return (
-                    "Ollama API endpoint /api/generate was not found. "
-                    "Verify that Ollama is running on "
-                    f"{self.base_url}."
+                    "Ollama API endpoint /api/generate "
+                    "was not found. Verify that Ollama "
+                    f"is running on {self.base_url}."
                 )
-
 
             response.raise_for_status()
 
-
             data = response.json()
 
-
-            explanation = (
+            explanation = str(
                 data.get("response", "")
-                .strip()
-            )
-
+            ).strip()
 
             if not explanation:
-
                 return (
                     "Ollama returned an empty explanation."
                 )
 
-
             return explanation
 
-
         except requests.exceptions.ConnectionError:
-
             return (
                 "Cannot connect to Ollama. "
                 "Start Ollama and verify "
                 f"{self.base_url}."
             )
 
-
         except requests.exceptions.Timeout:
-
-            return (
-                "Ollama request timed out."
-            )
-
+            return "Ollama request timed out."
 
         except requests.exceptions.HTTPError as e:
-
             try:
-
                 detail = response.text[:300]
-
             except Exception:
-
                 detail = str(e)
 
-            return (
-                f"Ollama HTTP error: {detail}"
-            )
+            return f"Ollama HTTP error: {detail}"
 
+        except requests.exceptions.RequestException as e:
+            return f"Ollama request failed: {str(e)}"
+
+        except (ValueError, TypeError) as e:
+            return f"Invalid response from Ollama: {str(e)}"
 
         except Exception as e:
-
-            return (
-                f"Ollama error: {str(e)}"
-            )
+            return f"Ollama error: {str(e)}"

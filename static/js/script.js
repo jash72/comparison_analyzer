@@ -24,6 +24,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     initializeDownload();
 
+    initializeCheckboxes();
+
 });
 
 
@@ -173,6 +175,35 @@ function initializeCompareForm() {
 
 }
 
+// ==========================================================
+// CHECKBOXES FORMS
+// ==========================================================
+
+function initializeCheckboxes() {
+    const showUnchanged =
+        document.getElementById("showUnchanged") ||
+        document.querySelector('[name="show_unchanged"]');
+
+    const generateAI =
+        document.getElementById("generateAI") ||
+        document.querySelector('[name="generate_ai"]');
+
+    // Ensure the checkboxes belong to the comparison form.
+    const form = document.getElementById("compareForm");
+
+    if (!form) return;
+
+    if (showUnchanged && !showUnchanged.name) {
+        showUnchanged.name = "show_unchanged";
+        showUnchanged.value = "true";
+    }
+
+    if (generateAI && !generateAI.name) {
+        generateAI.name = "generate_ai";
+        generateAI.value = "true";
+    }
+}
+
 
 // ==========================================================
 // COMPARE LOGS
@@ -242,7 +273,23 @@ async function compareLogs(event) {
     // ------------------------------------------------------
 
     const formData = new FormData(form);
+    const showUnchanged =
+        document.getElementById("showUnchanged") ||
+        form.querySelector('[name="show_unchanged"]');
 
+    const generateAI =
+        document.getElementById("generateAI") ||
+        form.querySelector('[name="generate_ai"]');
+
+    formData.set(
+        "show_unchanged",
+        showUnchanged && showUnchanged.checked ? "true" : "false"
+    );
+
+    formData.set(
+        "generate_ai",
+        generateAI && generateAI.checked ? "true" : "false"
+    );
 
     try {
 
@@ -895,6 +942,7 @@ function initializeDownload() {
 }
 
 
+
 // ==========================================================
 // LOADER
 // ==========================================================
@@ -916,24 +964,25 @@ function showLoader() {
 
     overlay.id = "loader";
 
+    
+    const generateAI =
+        document.getElementById("generateAI") ||
+        document.querySelector('[name="generate_ai"]');
+
+    const aiEnabled = generateAI && generateAI.checked;
 
     overlay.innerHTML = `
-
         <div class="loader-box">
-
             <div class="spinner"></div>
-
-            <h3>
-                Comparing Logs...
-            </h3>
-
+            <h3>Comparing Logs...</h3>
             <p>
-                Please wait while AI analyzes your files.
+                ${aiEnabled
+                    ? "Comparing configurations and generating AI explanations..."
+                    : "Comparing configuration files..."}
             </p>
-
         </div>
-
     `;
+
 
 
     document.body.appendChild(overlay);
